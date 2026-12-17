@@ -1,0 +1,8 @@
+{
+  "name": "travel-with-ai",
+  "version": "0.1.0",
+  "description": "Organizza il viaggio verso una o più mete: confronta voli, treni, bus, traghetti, combinazioni insolite e alloggi per prezzo, comfort, vicinanza, stress e fattibilità. Cerca e confronta, non prenota.",
+  "license": "MIT",
+  "repository": "https://github.com/mdebiasi00/travel-with-ai",
+  "keywords": ["travel", "viaggi", "voli", "treni", "traghetti", "alloggi", "mcp"]
+}

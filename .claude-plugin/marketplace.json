@@ -1,0 +1,17 @@
+{
+  "name": "travel-with-ai-local",
+  "owner": {
+    "name": "travel-with-ai"
+  },
+  "metadata": {
+    "description": "Marketplace locale per sviluppare e provare il plugin travel-with-ai."
+  },
+  "plugins": [
+    {
+      "name": "travel-with-ai",
+      "source": "./",
+      "description": "Organizza il viaggio verso una o più mete confrontando mezzi e alloggi per prezzo, comfort, stress e fattibilità.",
+      "version": "0.1.0"
+    }
+  ]
+}

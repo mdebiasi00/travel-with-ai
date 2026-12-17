@@ -1,0 +1,111 @@
+import { ToolError } from './errors.js';
+
+/** ISO 8601 con fuso esplicito: "Z" oppure "+hh:mm"/"-hh:mm". */
+export const ISO_DATETIME_WITH_OFFSET =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|([+-])(\d{2}):(\d{2}))$/;
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+export interface ParsedIso {
+  epochMs: number;
+  offsetMinutes: number;
+  /** Ora locale scritta nella stringa (0-23), cioè l'ora nel fuso del luogo. */
+  localHour: number;
+}
+
+export function parseIso(iso: string): ParsedIso {
+  const match = ISO_DATETIME_WITH_OFFSET.exec(iso);
+  const epochMs = Date.parse(iso);
+  if (!match || Number.isNaN(epochMs)) {
+    throw new ToolError(
+      'INVALID_INPUT',
+      `Data non valida: "${iso}". Usa ISO 8601 con fuso esplicito, es. 2027-03-01T08:30:00+01:00.`,
+    );
+  }
+  const offsetMinutes =
+    match[7] === 'Z' ? 0 : (match[8] === '-' ? -1 : 1) * (Number(match[9]) * 60 + Number(match[10]));
+  return { epochMs, offsetMinutes, localHour: Number(match[4]) };
+}
+
+export function minutesBetween(fromIso: string, toIso: string): number {
+  return Math.round((parseIso(toIso).epochMs - parseIso(fromIso).epochMs) / MINUTE);
+}
+
+/**
+ * true se l'intervallo [start, end], letto nel fuso di `start`, copre almeno
+ * `minOverlapMinutes` della fascia notturna 01:00–05:00.
+ */
+export function overlapsNight(startIso: string, endIso: string, minOverlapMinutes = 60): boolean {
+  const start = parseIso(startIso);
+  const end = parseIso(endIso);
+  const shift = start.offsetMinutes * MINUTE;
+  const s = start.epochMs + shift;
+  const e = end.epochMs + shift;
+  if (e <= s) return false;
+  for (let day = Math.floor(s / DAY) - 1; day <= Math.floor(e / DAY); day++) {
+    const windowStart = day * DAY + 1 * HOUR;
+    const windowEnd = day * DAY + 5 * HOUR;
+    const overlap = Math.min(e, windowEnd) - Math.max(s, windowStart);
+    if (overlap >= minOverlapMinutes * MINUTE) return true;
+  }
+  return false;
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * Converte un istante (es. "2027-03-01T07:30:00Z") nell'ora locale del fuso IANA
+ * indicato, con offset esplicito. Se il fuso non è valido restituisce l'istante in UTC.
+ */
+export function toZonedIso(instantIso: string, timeZone: string | undefined): string {
+  const date = new Date(instantIso);
+  if (Number.isNaN(date.getTime())) {
+    throw new ToolError('UPSTREAM_BAD_RESPONSE', `Orario non valido nella risposta del fornitore: "${instantIso}".`);
+  }
+  const wholeSeconds = Math.floor(date.getTime() / 1000) * 1000;
+  const utcIso = new Date(wholeSeconds).toISOString().replace('.000Z', 'Z');
+  if (!timeZone) return utcIso;
+
+  let parts: Record<string, string>;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    parts = Object.fromEntries(formatter.formatToParts(date).map((p) => [p.type, p.value]));
+  } catch {
+    return utcIso;
+  }
+
+  const localAsUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour),
+    Number(parts.minute),
+    Number(parts.second),
+  );
+  const offsetMinutes = Math.round((localAsUtc - wholeSeconds) / MINUTE);
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMinutes);
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}${sign}${pad(
+    Math.floor(abs / 60),
+  )}:${pad(abs % 60)}`;
+}
+
+export function formatDuration(minutes: number): string {
+  const sign = minutes < 0 ? '-' : '';
+  const abs = Math.abs(Math.round(minutes));
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  if (h === 0) return `${sign}${m} min`;
+  return m === 0 ? `${sign}${h} h` : `${sign}${h} h ${m} min`;
+}

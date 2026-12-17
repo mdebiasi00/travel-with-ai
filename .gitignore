@@ -1,0 +1,7 @@
+node_modules/
+mcp-server/dist/
+mcp-server/build-test/
+coverage/
+.env
+.env.*
+!.env.example

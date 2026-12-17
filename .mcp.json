@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "travel": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp-server/dist/index.js"],
+      "env": {
+        "TRAVEL_CONTACT": "${TRAVEL_CONTACT:-}",
+        "TRAVEL_ENABLE_TRANSITOUS": "${TRAVEL_ENABLE_TRANSITOUS:-}",
+        "TRAVEL_HTTP_TIMEOUT_MS": "${TRAVEL_HTTP_TIMEOUT_MS:-15000}"
+      }
+    },
+    "kiwi": {
+      "type": "http",
+      "url": "https://mcp.kiwi.com"
+    },
+    "ferryhopper": {
+      "type": "http",
+      "url": "https://mcp.ferryhopper.com/mcp"
+    },
+    "trivago": {
+      "type": "http",
+      "url": "https://mcp.trivago.com/mcp"
+    }
+  }
+}
