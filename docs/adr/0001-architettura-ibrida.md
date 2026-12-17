@@ -43,8 +43,9 @@
 
 | Segnalazione | Decisione | Motivo e mitigazione |
 |---|---|---|
-| HIGH: i server `kiwi`, `ferryhopper` e `trivago` si collegano a URL esterni | Accettata | Sono il cuore dell'architettura e sono server ufficiali dei fornitori. Ricevono solo i parametri delle ricerche di viaggio, mai codice o file del progetto. Le skill vietano di inviare dati personali dei viaggiatori (nomi, contatti, documenti). |
+| HIGH: i server `kiwi`, `skiplagged`, `ferryhopper` e `trivago` si collegano a URL esterni | Accettata | Sono il cuore dell'architettura e sono server ufficiali dei fornitori. Ricevono solo i parametri delle ricerche di viaggio, mai codice o file del progetto. Le skill vietano di inviare dati personali dei viaggiatori (nomi, contatti, documenti). |
 | MEDIUM: metacaratteri shell negli argomenti del server `travel` | Falso positivo | `${CLAUDE_PLUGIN_ROOT}` è la variabile documentata da Claude Code per i plugin; `node` è avviato con un array di argomenti, senza shell. |
+| LOW: nessun hook `Stop` per la verifica a fine sessione | Non necessario | L'unico hook del plugin blocca le prenotazioni (ADR 0004); a fine sessione non c'è nulla da verificare. |
 | INFO: server MCP senza descrizione | Rimandata | Lo schema di `.mcp.json` non prevede un campo descrizione: lo scopo di ogni server è descritto in questo ADR e nel README. |
 | Errori di validazione dell'input in testo semplice | Accettata | Li genera l'SDK MCP prima del nostro handler ("Input validation error: …", con `isError: true`), non nel formato `{ error: { code, message, retryable } }`. Sono comunque leggibili dal modello e senza stack trace. |
 

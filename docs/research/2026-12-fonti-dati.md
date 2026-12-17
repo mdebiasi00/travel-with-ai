@@ -112,8 +112,64 @@ Uno strumento ottimo ma riservato ai partner ha un punteggio basso nella colonna
 2. **Precisione**: Duffel per i prezzi dei voli (sandbox gratuita), AeroDataBox per la probabilità reale di perdere una coincidenza, Google Maps per geocodifica e tempi di trasferimento.
 3. **Prodotto pubblico o commerciale**: Distribusion o Busbud per treni e bus con prezzi, affiliazioni Travelpayouts, Booking.com e Hostelworld. Transitous andrà sostituito (Navitia, HERE o Google Routes), perché non consente l'uso commerciale.
 
+## Aggiornamento del 17 dicembre (sera): voli, Google Voli, database pubblici
+
+### Verifica dal vivo dei server MCP
+
+Ho interrogato i server con `tools/list`, senza fare ricerche:
+
+| Server | Esito | Azienda | Strumento |
+|---|---|---|---|
+| **Skiplagged** (`mcp.skiplagged.com/mcp`, ufficiale) | risponde senza login, 15 tool | 60% | 75% |
+| Kiwi.com | risponde | 78% | 70% |
+| Ferryhopper | risponde, 11 tool, compreso `create_booking` | 75% | 75% |
+| trivago | risponde, 3 tool | 85% | 80% |
+| Expedia | HTTP 403 ai client diretti: usarlo come connettore di Claude | 90% | 70% |
+| **eDreams** (connettore ufficiale nella directory di Claude) | HTTP 406 ai client diretti: usarlo come connettore | 70% | 65% |
+| **Turkish Airlines** (connettore ufficiale) | richiede l'account Miles&Smiles | 85% | 60% |
+
+Skiplagged è noto per i biglietti "hidden city", cioè scendere a uno scalo intermedio. Molte compagnie li vietano e alcune hanno fatto causa all'azienda (da qui il 60%). Il plugin li marca con `hiddenCity` e ne spiega i rischi.
+
+### Altre fonti di prezzi dei voli
+
+| Fonte | Tipo | Accesso | Azienda | Strumento | Note |
+|---|---|---|---|---|---|
+| SerpApi, SearchApi, HasData, FlightPowers, Air Scraper | API che leggono Google Voli o Skyscanner | chiave, piani gratuiti da 20 a 250 ricerche al mese | 50–60% | 45–55% | Un benchmark 2026 trova lo stesso prezzo minimo su tutte; i rischi legali sono quelli della causa di Google contro SerpApi |
+| `fli` | MCP comunitario, endpoint interni di Google Voli | installazione manuale | 30% | 35% | Attivo nel 2026 ma fragile e contrario ai termini di Google |
+| Travelpayouts Data API | prezzi in cache dalle ricerche degli utenti Aviasales | token gratuito da affiliato | 70% | 55% | Il dato pubblico più vicino a un "database dei prezzi" aggiornato di continuo |
+| Duffel | API delle compagnie | test mode gratuito; live mode da attivare con Duffel | 85% | 80% | La fonte più affidabile per prezzi reali, se Duffel concede la live mode |
+| Startup nella directory (SlickTrip, LetsFG, Otto, AUTONOMAD) | MCP | connettori | 30–45% | 35–50% | Alcune prenotano e pagano: fuori dal perimetro del plugin |
+
+### Google Voli e l'account Google
+
+- **Non esiste un'API di Google Voli** dal 10 aprile 2018 (chiusura di QPX Express), né un MCP ufficiale. L'MCP ufficiale di Google più vicino (Maps Experience agent tools) non dà prezzi dei voli.
+- **Collegare l'account Google non cambia nulla**: non esiste un'autorizzazione OAuth per i dati di Google Voli.
+- Cosa si può fare:
+  1. **link precompilato** a Google Voli (`build_search_links`), che apri tu nel browser: zero rischi;
+  2. **lettura dal tuo browser**: con Claude in Chrome, Claude può aprire Google Voli nel tuo browser e leggere i risultati che vedi. Funziona per uso personale e a basso volume, ma resta automazione su un sito che la vieta nei termini;
+  3. **servizi a pagamento** che leggono Google Voli (SerpApi e simili): comodi, ma con il contenzioso in corso.
+
+### Database pubblici aggiornati di frequente
+
+| Fonte | Cosa contiene | Aggiornamento | Utile per |
+|---|---|---|---|
+| Travelpayouts Data API | prezzi trovati dagli utenti Aviasales | continuo (cache delle ricerche recenti) | calendari e tendenze, non prezzi garantiti |
+| Dataset "flight-fare-history" (Hugging Face, CC BY 4.0) | circa 735.000 tariffe osservate su circa 49.000 tratte dal giugno 2026 | giornaliero | statistiche e tendenze; copertura irregolare |
+| BTS "Air Fares" e "AFF" (USA) | tariffe medie per aeroporto e vettore | trimestrale o annuale | solo Stati Uniti, solo storico |
+| Feed GTFS con tariffe (GTFS-Fares) dei punti di accesso nazionali UE | orari e, per alcuni operatori, tariffe di treni e bus | continuo | prezzi via terra; Transitous li espone in modo sperimentale (`withFares`) |
+| OAG, Cirium | tariffe e ritardi | settimanale | dati ottimi ma commerciali |
+
+In breve: per i voli **non esiste un database pubblico e gratuito di prezzi in tempo reale**, perché le tariffe sono dati proprietari delle compagnie e dei GDS. Le cose più vicine sono la cache di Travelpayouts e i dataset storici.
+
 ## Fonti
 
+- Skiplagged MCP: [skiplagged.github.io/mcp](https://skiplagged.github.io/mcp)
+- Google Voli senza API: [DEV Community](https://dev.to/ktemia/google-flights-api-there-isnt-an-official-one-2026-4k8m), [vorplabs](https://vorplabs.com/agent-tools/google-flights-api-cli)
+- fli: [GitHub punitarani/fli](https://github.com/punitarani/fli)
+- API di prezzi: [FlightPowers benchmark 2026](https://flightpowers.com/guides/flight-api-benchmark-2026), [Thunderbit](https://thunderbit.com/blog/best-flight-api-with-free-tiers)
+- Travelpayouts: [requisiti di accesso](https://support.travelpayouts.com/hc/en-us/articles/203956083-Requirements-for-Aviasales-data-API-access)
+- Duffel: [pricing](https://duffel.com/pricing), [test mode](https://duffel.com/docs/api/overview/test-mode)
+- Dataset: [flight-fare-history](https://huggingface.co/datasets/DeusHorizon/flight-fare-history), [BTS Air Fares](https://catalog.data.gov/dataset/air-fares), [OAG](https://www.oag.com/airfare-data)
 - Kiwi: [kiwi.com/ag/pages/mcp](https://www.kiwi.com/ag/pages/mcp/), [annuncio del prototipo](https://media.kiwi.com/company-news/kiwi-com-releases-mcp-server-prototype/?cat=491)
 - Ferryhopper: [comunicato stampa](https://www.ferryhopper.com/en/press-releases/ferryhopper-launches-ai-ready-mcp-server-to-power-the-future-of-ferry-travel), [Travel Daily News](https://www.traveldailynews.com/sea-travel/ferries/ferryhopper-launches-mcp-server-to-bring-real-time-ferry-data-into-the-ai-era/)
 - trivago: [mcp.trivago.com/docs](https://mcp.trivago.com/docs)

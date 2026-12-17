@@ -18,6 +18,9 @@ export const Money = z
   })
   .describe('Importo con valuta');
 
+/** Solo link http(s): gli URL arrivano spesso da dati esterni (javascript: e data: rifiutati). */
+export const WebUrl = z.url({ protocol: /^https?$/ }).max(2000);
+
 export const IsoDateTime = z
   .string()
   .regex(ISO_DATETIME_WITH_OFFSET, 'ISO 8601 con fuso esplicito, es. 2027-03-01T08:30:00+01:00')
@@ -110,7 +113,19 @@ export const Leg = z
       .min(1)
       .max(100)
       .describe('Fonte del dato: "kiwi", "ferryhopper", "transitous", "utente", ... Obbligatorio.'),
-    price: Money.optional().describe('Prezzo totale della tratta per tutto il gruppo, se noto'),
+    price: Money.optional().describe(
+      'Prezzo totale della tratta per tutto il gruppo, se noto da una fonte (tool, pagina del fornitore, utente). Mai stimato: se non è noto, omettilo e indica priceUrl.',
+    ),
+    priceUrl: WebUrl.optional().describe(
+      'Pagina dove il prezzo è stato letto o dove l\'utente può verificarlo. Se il prezzo manca, è il link di verifica (vedi build_search_links).',
+    ),
+    priceObservedAt: IsoDateTime.optional().describe('Quando è stato rilevato il prezzo di questa tratta'),
+    hiddenCity: z
+      .boolean()
+      .optional()
+      .describe(
+        'true per i biglietti "hidden city" (es. Skiplagged): si scende a uno scalo prima della destinazione finale del biglietto.',
+      ),
     ticketGroup: z
       .string()
       .max(100)
@@ -123,11 +138,9 @@ export const Leg = z
       .boolean()
       .optional()
       .describe('true se la tratta notturna ha cuccetta, vagone letto o cabina'),
-    bookingUrl: z
-      .url({ protocol: /^https?$/ })
-      .max(2000)
-      .optional()
-      .describe('Link http(s) alla pagina del fornitore per prenotare. Altri schemi (javascript:, data:) sono rifiutati.'),
+    bookingUrl: WebUrl.optional().describe(
+      'Link http(s) alla pagina del fornitore per prenotare. Altri schemi (javascript:, data:) sono rifiutati.',
+    ),
     verified: z
       .boolean()
       .default(true)

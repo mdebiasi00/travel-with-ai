@@ -1,0 +1,16 @@
+{
+  "description": "travel-with-ai: blocca i tool di prenotazione e pagamento dei server MCP del plugin (il plugin cerca e confronta, non prenota).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_travel-with-ai_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/block-booking.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -5,8 +5,19 @@
  * strumento = qualità, ufficialità e stabilità dell'accesso.
  */
 export type SourceCategory = 'flights' | 'trains' | 'buses' | 'ferries' | 'multimodal' | 'lodging' | 'maps' | 'fx' | 'unusual';
-/** plugin_mcp = nel .mcp.json del plugin; optional_mcp = MCP da aggiungere a mano (con chiave). */
-export type SourceAccess = 'plugin_mcp' | 'optional_mcp' | 'local_tool' | 'claude_connector' | 'link_out';
+/**
+ * plugin_mcp = nel .mcp.json del plugin; optional_mcp = MCP ufficiale da aggiungere a mano (con chiave);
+ * claude_connector = connettore da attivare in Claude; api_key = API con chiave, adapter non ancora scritto;
+ * community_mcp = MCP non ufficiale (termini d'uso a rischio), non attivato; link_out = solo link di verifica.
+ */
+export type SourceAccess =
+  | 'plugin_mcp'
+  | 'optional_mcp'
+  | 'local_tool'
+  | 'claude_connector'
+  | 'api_key'
+  | 'community_mcp'
+  | 'link_out';
 
 export interface DataSource {
   id: string;
@@ -31,6 +42,17 @@ export const SOURCES: readonly DataSource[] = [
     requires: 'Nessuna chiave.',
     notes: 'Ricerca voli con link di prenotazione. Combina spesso vettori diversi su biglietti separati ("virtual interlining"): controlla i self-transfer. Il server è descritto come prototipo.',
     reliability: { company: 78, tool: 70 },
+  },
+  {
+    id: 'skiplagged',
+    name: 'Skiplagged (server MCP ufficiale)',
+    categories: ['flights', 'lodging'],
+    access: 'plugin_mcp',
+    official: true,
+    endpoint: 'https://mcp.skiplagged.com/mcp',
+    requires: 'Nessuna chiave (verificato il 17/12/2026: 15 tool).',
+    notes: 'Voli, calendari a date flessibili, mete "ovunque", previsione prezzi, offerte, voli premio, hotel e auto. Propone anche biglietti "hidden city", che molte compagnie vietano: vanno marcati con hiddenCity=true.',
+    reliability: { company: 60, tool: 75 },
   },
   {
     id: 'ferryhopper',
@@ -71,9 +93,31 @@ export const SOURCES: readonly DataSource[] = [
     access: 'claude_connector',
     official: true,
     endpoint: 'https://www.expedia.com/mcp',
-    requires: 'Attivare il connettore Expedia in Claude.',
+    requires: 'Attivare il connettore Expedia in Claude: il server rifiuta i client diretti (verificato: HTTP 403).',
     notes: 'Voli e hotel con prezzi in tempo reale. Secondo alcune fonti è pensato per viaggiatori USA: verificare la copertura in Europa.',
     reliability: { company: 90, tool: 70 },
+  },
+  {
+    id: 'edreams',
+    name: 'eDreams (connettore Claude)',
+    categories: ['flights', 'lodging'],
+    access: 'claude_connector',
+    official: true,
+    endpoint: 'https://www.edreams.com/ai-travel-assistant/claude/v1/mcp',
+    requires: 'Attivare il connettore eDreams in Claude: il server rifiuta i client diretti (verificato: HTTP 406).',
+    notes: 'Ricerca voli e hotel (tool search_flights, search_hotels). Prenotazione sul sito eDreams.',
+    reliability: { company: 70, tool: 65 },
+  },
+  {
+    id: 'turkish-airlines',
+    name: 'Turkish Airlines (connettore Claude)',
+    categories: ['flights'],
+    access: 'claude_connector',
+    official: true,
+    endpoint: 'https://mcp-app.turkishtechlab.com/mcp',
+    requires: 'Accesso con un account Miles&Smiles.',
+    notes: 'Solo voli Turkish Airlines: ricerca, stato voli, franchigia bagaglio. Contiene anche tool sulle prenotazioni dell\'utente.',
+    reliability: { company: 85, tool: 60 },
   },
   {
     id: 'tripadvisor',
@@ -194,5 +238,79 @@ export const SOURCES: readonly DataSource[] = [
     requires: 'Nessuna API pubblica documentata.',
     notes: 'Auto da riportare a destinazione da 1 €/giorno: date rigide, chilometri limitati, offerte last minute.',
     reliability: { company: 65, tool: 10 },
+  },
+  {
+    id: 'google-flights',
+    name: 'Google Voli',
+    categories: ['flights'],
+    access: 'link_out',
+    official: false,
+    endpoint: 'https://www.google.com/travel/flights',
+    requires: 'Nessuna API pubblica dal 2018 (fine di QPX Express); un account Google non dà accesso ai dati.',
+    notes: 'Il link precompilato si ottiene con build_search_links. Per uso personale l\'utente può aprirlo nel proprio browser.',
+    reliability: { company: 95, tool: 0 },
+  },
+  {
+    id: 'skyscanner-kayak-momondo',
+    name: 'Skyscanner, Kayak, momondo',
+    categories: ['flights'],
+    access: 'link_out',
+    official: false,
+    requires: 'API solo per partner (Skyscanner: oltre 100.000 utenti al mese).',
+    notes: 'Metamotori per il confronto: link precompilati con build_search_links (servono i codici IATA).',
+    reliability: { company: 90, tool: 0 },
+  },
+  {
+    id: 'rome2rio',
+    name: 'Rome2Rio',
+    categories: ['multimodal'],
+    access: 'link_out',
+    official: false,
+    endpoint: 'https://www.rome2rio.com',
+    requires: 'API con stato incerto nel 2026.',
+    notes: 'Panoramica multimodale porta a porta: link precompilato con build_search_links.',
+    reliability: { company: 70, tool: 0 },
+  },
+  {
+    id: 'duffel',
+    name: 'Duffel API',
+    categories: ['flights', 'lodging'],
+    access: 'api_key',
+    official: true,
+    endpoint: 'https://api.duffel.com',
+    requires: 'Account Duffel: test mode gratuito con dati fittizi; la live mode va attivata da Duffel. Oltre 1500 ricerche per ordine si paga la ricerca in eccesso.',
+    notes: 'Prezzi reali delle compagnie (anche low cost via NDC). Adapter non ancora scritto.',
+    reliability: { company: 85, tool: 80 },
+  },
+  {
+    id: 'travelpayouts',
+    name: 'Travelpayouts / Aviasales Data API',
+    categories: ['flights'],
+    access: 'api_key',
+    official: true,
+    requires: 'Token gratuito dopo l\'iscrizione al programma affiliati e al programma Aviasales.',
+    notes: 'Prezzi in cache dalle ricerche recenti degli utenti Aviasales: utili per calendari e tendenze, non in tempo reale. Documentazione da verificare prima dell\'adapter.',
+    reliability: { company: 70, tool: 55 },
+  },
+  {
+    id: 'serpapi-google-flights',
+    name: 'SerpApi (Google Voli e Google Hotel)',
+    categories: ['flights', 'lodging'],
+    access: 'api_key',
+    official: false,
+    endpoint: 'https://serpapi.com',
+    requires: 'Chiave SerpApi: circa 250 ricerche gratuite al mese secondo un benchmark 2026.',
+    notes: 'Dati estratti dalle pagine di Google: Google ha fatto causa a SerpApi (dicembre 2025).',
+    reliability: { company: 55, tool: 50 },
+  },
+  {
+    id: 'fli',
+    name: 'fli (MCP comunitario su Google Voli)',
+    categories: ['flights'],
+    access: 'community_mcp',
+    official: false,
+    requires: 'Installazione manuale (Python). Usa endpoint interni di Google non documentati.',
+    notes: 'Può smettere di funzionare senza preavviso e viola probabilmente i termini di Google. Non attivato nel plugin.',
+    reliability: { company: 30, tool: 35 },
   },
 ];

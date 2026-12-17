@@ -1,5 +1,5 @@
 import { formatDuration, parseIso } from '../lib/time.js';
-import type { JourneyT } from '../schemas/common.js';
+import type { JourneyT, PartyT } from '../schemas/common.js';
 import { mainEndpoints, type ConnectionAnalysis } from './connections.js';
 import { STRESS_POINTS } from './rules.js';
 import type { StressReport } from './stress.js';
@@ -87,6 +87,26 @@ function connectionFindings(c: ConnectionAnalysis): Finding[] {
   ];
 }
 
+/** Biglietti "hidden city": con bagaglio da stiva il bagaglio prosegue fino alla destinazione del biglietto. */
+function hiddenCityFindings(journey: JourneyT, party: PartyT): Finding[] {
+  const hidden = journey.legs.filter((leg) => leg.hiddenCity);
+  if (hidden.length === 0) return [];
+  const where = hidden.map((leg) => leg.to.name).join(', ');
+  return [
+    party.checkedBags > 0
+      ? finding(
+          'not_recommended',
+          `Biglietto "hidden city" verso ${where} con bagaglio da stiva: il bagaglio prosegue fino alla destinazione finale del biglietto.`,
+          'Con un biglietto hidden city viaggia solo con bagaglio a mano.',
+        )
+      : finding(
+          'feasible_with_caveats',
+          `Biglietto "hidden city" verso ${where}: molte compagnie lo vietano nelle condizioni di trasporto e possono annullare il resto della prenotazione.`,
+          'Solo andata e solo bagaglio a mano; non associare il programma fedeltà della compagnia.',
+        ),
+  ];
+}
+
 function journeyFindings(journey: JourneyT, stress: StressReport): Finding[] {
   const unverified = journey.legs.filter((leg) => !leg.verified).length;
   const { last } = mainEndpoints(journey);
@@ -121,10 +141,15 @@ function journeyFindings(journey: JourneyT, stress: StressReport): Finding[] {
 /** Verdetto di fattibilità con motivi e suggerimenti, a partire da coincidenze, tratte e stress. */
 export function assessFeasibility(
   journey: JourneyT,
+  party: PartyT,
   connections: readonly ConnectionAnalysis[],
   stress: StressReport,
 ): FeasibilityReport {
-  const findings = [...connections.flatMap(connectionFindings), ...journeyFindings(journey, stress)];
+  const findings = [
+    ...connections.flatMap(connectionFindings),
+    ...hiddenCityFindings(journey, party),
+    ...journeyFindings(journey, stress),
+  ];
   const verdict = findings.reduce<Verdict>((current, f) => worse(current, f.verdict), 'feasible');
   return {
     verdict,

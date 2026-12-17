@@ -9,6 +9,7 @@ import { registerEvaluateJourneys } from './tools/evaluate-journeys.js';
 import { registerExchangeRates } from './tools/exchange-rates.js';
 import { registerProximity } from './tools/proximity.js';
 import { registerPublicTransport } from './tools/public-transport.js';
+import { registerSearchLinks } from './tools/search-links.js';
 import type { ToolDeps } from './tools/types.js';
 
 export interface ServerOverrides {
@@ -24,7 +25,8 @@ const INSTRUCTIONS = `Server travel-with-ai: strumenti deterministici per organi
 - get_exchange_rates / convert_currency: cambi di riferimento.
 - search_public_transport: orari di treni, bus e traghetti da open data (se abilitato).
 - list_data_sources: dove cercare voli, treni, traghetti e alloggi.
-Il server non prenota e non paga. Non inventare prezzi o orari: se un dato manca, dillo.`;
+- build_search_links: link già impostati per verificare di persona prezzi e disponibilità.
+Il server non prenota e non paga. I prezzi noti si mostrano con la loro fonte; quelli non noti non si stimano: si dà il link dove verificarli.`;
 
 /** Crea il server MCP con tutti i tool registrati. Indipendente dal transport. */
 export function createServer(overrides: ServerOverrides = {}): McpServer {
@@ -53,5 +55,6 @@ export function createServer(overrides: ServerOverrides = {}): McpServer {
   registerExchangeRates(server, deps);
   registerPublicTransport(server, deps);
   registerDataSources(server, deps);
+  registerSearchLinks(server, deps);
   return server;
 }

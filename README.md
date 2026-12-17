@@ -10,11 +10,16 @@ Il plugin **cerca e confronta, non prenota**: si ferma al link del fornitore.
 
 | Parte | Contenuto |
 |---|---|
-| Server MCP locale `travel` | `evaluate_journeys`, `rank_by_proximity`, `get_exchange_rates`, `convert_currency`, `search_public_transport`, `list_data_sources` |
-| MCP ufficiali remoti | Kiwi.com (voli), Ferryhopper (traghetti), trivago (hotel) |
-| Connettori Claude consigliati | Booking.com, Expedia, Tripadvisor (da attivare in Claude) |
+| Server MCP locale `travel` | `evaluate_journeys`, `rank_by_proximity`, `build_search_links`, `get_exchange_rates`, `convert_currency`, `search_public_transport`, `list_data_sources` |
+| MCP ufficiali remoti | Kiwi.com e Skiplagged (voli), Ferryhopper (traghetti), trivago (hotel) |
+| Connettori Claude consigliati | Expedia, eDreams, Booking.com, Tripadvisor (da attivare in Claude) |
 | Skill | `journey-planner`, `lodging-finder`, `trip-feasibility`, `wild-routes` |
 | Comandi | `/plan-journey`, `/find-stay`, `/wild-routes` |
+| Hook | `hooks/block-booking.mjs`: blocca i tool di prenotazione e pagamento dei server del plugin |
+
+Prezzi: quelli noti si mostrano sempre con la fonte; quelli non noti non si stimano e il plugin dà il link dove verificarli ([ADR 0004](docs/adr/0004-prezzi-fonti-voli-prenotazioni.md)).
+
+Come provarlo: [guida ai test](docs/testing.md).
 
 Perché questa architettura: [ADR 0001](docs/adr/0001-architettura-ibrida.md). Come si calcolano stress e fattibilità: [ADR 0002](docs/adr/0002-modello-stress-fattibilita.md). Fonti dati e affidabilità: [ricerca di dicembre 2026](docs/research/2026-12-fonti-dati.md).
 

@@ -8,13 +8,28 @@ import { round } from './geo.js';
 import { FREE_MODES, NOVELTY_POINTS } from './rules.js';
 import { computeStress, type StressReport } from './stress.js';
 
+/** Da dove viene un prezzo noto. */
+export interface PriceSource {
+  leg: number;
+  provider: string;
+  url: string | null;
+  observedAt: string | null;
+}
+
+/** Tratta senza prezzo noto: non si stima, si indica dove verificarlo. */
+export interface MissingPrice {
+  leg: number;
+  route: string;
+  checkUrl: string | null;
+}
+
 export interface PriceSummary {
   total: number | null;
   currency: string;
   complete: boolean;
-  /** Indici delle tratte senza prezzo (esclusi i tratti a piedi). */
-  missingPriceLegs: number[];
   perTraveller: number | null;
+  sources: PriceSource[];
+  missingPrices: MissingPrice[];
 }
 
 export interface JourneyEvaluation {
@@ -65,22 +80,31 @@ function validateLegs(journey: JourneyT): void {
 }
 
 function summarizePrice(journey: JourneyT, party: PartyT, currency: string, fx: FxRatesT | undefined): PriceSummary {
-  let total = 0;
-  const missingPriceLegs: number[] = [];
-  journey.legs.forEach((leg, i) => {
-    if (leg.price) total += convertToCurrency(leg.price, currency, fx);
-    else if (!FREE_MODES.has(leg.mode)) missingPriceLegs.push(i);
-  });
-  for (const extra of journey.extraCosts) total += convertToCurrency(extra.amount, currency, fx);
+  const priced = journey.legs.flatMap((leg, i) => (leg.price ? [{ leg, i, price: leg.price }] : []));
+  const sources: PriceSource[] = priced.map(({ leg, i }) => ({
+    leg: i,
+    provider: leg.provider,
+    url: leg.priceUrl ?? leg.bookingUrl ?? null,
+    observedAt: leg.priceObservedAt ?? journey.priceObservedAt ?? null,
+  }));
+  const missingPrices: MissingPrice[] = journey.legs.flatMap((leg, i) =>
+    leg.price || FREE_MODES.has(leg.mode)
+      ? []
+      : [{ leg: i, route: `${leg.from.name} → ${leg.to.name}`, checkUrl: leg.priceUrl ?? leg.bookingUrl ?? null }],
+  );
+  const total =
+    priced.reduce((sum, { price }) => sum + convertToCurrency(price, currency, fx), 0) +
+    journey.extraCosts.reduce((sum, extra) => sum + convertToCurrency(extra.amount, currency, fx), 0);
 
-  const complete = missingPriceLegs.length === 0;
+  const complete = missingPrices.length === 0;
   const travellers = party.adults + party.childrenAges.length;
   return {
     total: complete ? round(total) : null,
     currency,
     complete,
-    missingPriceLegs,
     perTraveller: complete ? round(total / travellers) : null,
+    sources,
+    missingPrices,
   };
 }
 
@@ -101,7 +125,7 @@ export function evaluateJourney(
   const connections = analyzeConnections(journey, party);
   const stress = computeStress(journey, party, connections);
   const comfort = computeComfort(journey, connections.length);
-  const feasibility = assessFeasibility(journey, connections, stress);
+  const feasibility = assessFeasibility(journey, party, connections, stress);
 
   const main = mainLegIndexes(journey.legs);
   const first = journey.legs[main[0]!]!;

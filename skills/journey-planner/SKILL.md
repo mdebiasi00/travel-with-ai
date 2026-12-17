@@ -21,10 +21,10 @@ Chiama prima `list_data_sources` del server `travel` per sapere cosa è attivo.
 
 | Bisogno | Dove cercare | Attenzione |
 |---|---|---|
-| Voli | server `kiwi` (tool di ricerca voli); connettore Expedia se attivo | Kiwi combina spesso vettori su biglietti separati |
-| Traghetti | server `ferryhopper` | orari e prezzi reali con link |
-| Treni, bus, traghetti di linea, trasporto locale | `search_public_transport` | solo orari, niente prezzi; può essere disattivato |
-| Prezzi di treni e bus senza API | link a Omio, Trainline, FlixBus o al sito dell'operatore | non stimare i prezzi |
+| Voli | server `kiwi` (`search-flight`) e `skiplagged` (`sk_flights_search`, calendari flessibili, mete "ovunque", voli premio); connettori Expedia ed eDreams se attivi | Kiwi combina spesso vettori su biglietti separati; Skiplagged propone biglietti "hidden city" |
+| Traghetti | server `ferryhopper` (`search_ferry_trips`, `get_quote`, `get_booking_link`) | orari, prezzi e link reali; i tool di prenotazione sono bloccati da un hook |
+| Treni, bus, traghetti di linea, trasporto locale | `search_public_transport` | orari, non prezzi; attivo se è impostato `TRAVEL_CONTACT` |
+| Verifica di persona e siti senza API (Google Voli, Skyscanner, Kayak, momondo, Rome2Rio, BlaBlaCar, Omio, Trainline, FlixBus) | `build_search_links` | link già impostati con date e persone |
 | Cambi valuta | `get_exchange_rates` | tassi di riferimento |
 
 Se un server ha nomi di tool diversi da quelli attesi, usa quelli che espone.
@@ -35,10 +35,17 @@ Se un server ha nomi di tool diversi da quelli attesi, usa quelli che espone.
 2. Esplora combinazioni multimodali: volo + treno, treno + traghetto, bus notturno, volo verso un hub e traghetto, auto più traghetto.
 3. Converti ogni risultato nel formato `Journey` descritto in [references/journey-format.md](references/journey-format.md):
    - tratte in ordine cronologico, orari ISO 8601 **con l'offset del luogo**;
-   - `provider` sempre valorizzato, `price` totale per l'intero gruppo, `bookingUrl` se disponibile;
+   - `provider` sempre valorizzato, `price` totale per l'intero gruppo con `priceUrl` e `priceObservedAt`, `bookingUrl` se disponibile;
    - `ticketGroup` uguale **solo** quando le tratte sono sullo stesso biglietto o PNR. Nel dubbio, biglietti separati;
-   - collegamenti tra nodi diversi (aeroporto → porto): cercali con `search_public_transport`, altrimenti aggiungi la tratta con `verified: false` e senza prezzo.
+   - biglietti "hidden city" (Skiplagged): `hiddenCity: true`;
+   - collegamenti tra nodi diversi (aeroporto → porto): cercali con `search_public_transport`, altrimenti aggiungi la tratta con `verified: false`.
 4. Punta a 4–12 opzioni **davvero diverse**, non varianti minime della stessa.
+
+### Prezzi
+
+- **Noto** (da un tool, da una pagina ufficiale letta in questa sessione o detto dall'utente): mostralo sempre, con la fonte (`provider`, `priceUrl`) e il momento della rilevazione.
+- **Non noto**: non stimarlo, nemmeno a grandi linee. Scrivi "prezzo non disponibile" e dai il link dove verificarlo: il `priceUrl` della tratta oppure un link di `build_search_links`.
+- I prezzi sono indicativi e possono cambiare fino alla prenotazione.
 
 ## 4. Valutare
 
@@ -55,11 +62,13 @@ Chiama `evaluate_journeys` con tutte le opzioni, `party`, `currency` e, se ci so
 
 3. Per le 2–3 opzioni migliori: tratte, coincidenze critiche, fattori di stress principali, suggerimenti del tool, link di prenotazione.
 4. **Parere finale** in 2–3 frasi su fattibilità e buona riuscita, basato su verdetto e fattori del tool, non su impressioni.
-5. Sempre: fornitore e momento di rilevazione dei prezzi ("prezzi indicativi, da riconfermare"), opzioni escluse con il motivo, attribuzione di Transitous se hai usato i suoi orari.
+5. Sempre: fonte e momento di rilevazione dei prezzi ("prezzi indicativi, da riconfermare"), per ogni prezzo mancante il link di verifica (`price.missingPrices`), opzioni escluse con il motivo, attribuzione di Transitous se hai usato i suoi orari.
+6. Chiudi con i link di `build_search_links` per i voli (Google Voli, Skyscanner, Kayak, momondo) o per i trasporti via terra, così l'utente può confrontare di persona.
 
 ## 6. Quando qualcosa non risponde
 
-- Server remoto irraggiungibile: dillo, continua con le altre fonti e dai il link del sito.
+- Server remoto irraggiungibile: dillo, continua con le altre fonti e dai i link di `build_search_links`.
+- Biglietto hidden city: spiega che molte compagnie lo vietano, che vale solo per l'andata e solo con bagaglio a mano.
 - `PROVIDER_DISABLED` o `PROVIDER_NOT_CONFIGURED`: spiega che la ricerca orari non è attiva (vedi README) e usa i link.
 - `CURRENCY_MISMATCH`: chiama `get_exchange_rates` come indicato nel messaggio e riprova.
 - **Mai inventare** prezzi, orari o disponibilità. Se un dato manca, dichiaralo.

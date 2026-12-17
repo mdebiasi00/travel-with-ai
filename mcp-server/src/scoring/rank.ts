@@ -79,7 +79,9 @@ function goodness(value: number, min: number, max: number, lowerIsBetter: boolea
 
 function exclusionReason(e: JourneyEvaluation, weights: WeightsT): string | undefined {
   if (e.feasibility.verdict === 'not_feasible') return 'non fattibile';
-  if (weights.price > 0 && !e.price.complete) return 'prezzo incompleto: impossibile confrontarlo';
+  if (weights.price > 0 && !e.price.complete) {
+    return 'prezzo incompleto: non confrontabile, vedi price.missingPrices per i link di verifica';
+  }
   return undefined;
 }
 

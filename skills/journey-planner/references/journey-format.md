@@ -11,7 +11,10 @@ Ogni opzione è un oggetto `Journey` con tratte (`legs`) in ordine cronologico. 
 | `legs[].depart/arrive` | ISO 8601 con l'offset **del luogo**: `2027-06-14T06:40:00+02:00`. Se il fornitore dà orari UTC, convertili; se dà orari locali senza offset, aggiungi l'offset del fuso del luogo. |
 | `legs[].from/to` | `name` sempre; `code` IATA per gli aeroporti; `coord` quando la conosci: serve a stimare i trasferimenti tra nodi diversi |
 | `legs[].provider` | Da dove viene il dato: `kiwi`, `ferryhopper`, `transitous`, `utente`… |
-| `legs[].price` | Totale della tratta **per tutto il gruppo**, con valuta ISO 4217. Se il fornitore dà il prezzo a persona, moltiplica con un tool o chiedi il totale: non a mente. Ometti il campo se il prezzo non è noto. |
+| `legs[].price` | Totale della tratta **per tutto il gruppo**, con valuta ISO 4217, quando è **noto** da una fonte (tool, pagina ufficiale letta, utente). Se il fornitore dà il prezzo a persona, chiedi il totale o usa un tool: non a mente. Se non è noto, ometti il campo: mai stimarlo. |
+| `legs[].priceUrl` | Pagina da cui viene il prezzo o, se il prezzo manca, dove verificarlo (vedi `build_search_links`). Solo `http(s)`. |
+| `legs[].priceObservedAt` | Quando hai rilevato il prezzo, ISO 8601 con fuso |
+| `legs[].hiddenCity` | `true` per i biglietti "hidden city" (Skiplagged) |
 | `legs[].ticketGroup` | Stesso valore solo per tratte sullo stesso biglietto o PNR (coincidenza protetta). Voli di Kiwi con "self-transfer", vettori diversi o biglietti separati: valori diversi o campo omesso. |
 | `legs[].sleeper` | `true` per cuccetta, vagone letto o cabina |
 | `legs[].comfortClass` | `basic` (low cost, posto ponte), `standard`, `premium` (business, prima, cabina), `luxury` |
@@ -53,7 +56,9 @@ Ogni opzione è un oggetto `Journey` con tratte (`legs`) in ordine cronologico. 
       "depart": "2027-06-14T10:30:00+02:00",
       "arrive": "2027-06-14T13:10:00+02:00",
       "provider": "ferryhopper",
-      "price": { "amount": 96.0, "currency": "EUR" }
+      "price": { "amount": 96.0, "currency": "EUR" },
+      "priceUrl": "https://www.ferryhopper.com/…",
+      "priceObservedAt": "2026-12-17T10:05:00+01:00"
     }
   ],
   "extraCosts": [{ "description": "bagaglio da stiva", "amount": { "amount": 35.0, "currency": "EUR" } }]

@@ -13,6 +13,10 @@
       "type": "http",
       "url": "https://mcp.kiwi.com"
     },
+    "skiplagged": {
+      "type": "http",
+      "url": "https://mcp.skiplagged.com/mcp"
+    },
     "ferryhopper": {
       "type": "http",
       "url": "https://mcp.ferryhopper.com/mcp"

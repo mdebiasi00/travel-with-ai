@@ -49,6 +49,7 @@ describe('server MCP', () => {
     const c = await connect();
     const { tools } = await c.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), [
+      'build_search_links',
       'convert_currency',
       'evaluate_journeys',
       'get_exchange_rates',

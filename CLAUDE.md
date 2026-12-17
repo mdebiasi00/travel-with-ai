@@ -28,7 +28,7 @@ travel-with-ai/
 ├── .claude-plugin/
 │   ├── plugin.json            # manifest del plugin (vedi §3)
 │   └── marketplace.json       # per installarlo da un marketplace (anche locale)
-├── .mcp.json                  # server locale `travel` + MCP ufficiali remoti (kiwi, ferryhopper, trivago)
+├── .mcp.json                  # server locale `travel` + MCP ufficiali remoti (kiwi, skiplagged, ferryhopper, trivago)
 ├── skills/
 │   ├── journey-planner/       # come arrivare alle mete: ricerca multimodale, valutazione, presentazione
 │   │   ├── SKILL.md
@@ -44,13 +44,14 @@ travel-with-ai/
 │   └── wild-routes.md
 ├── agents/                    # subagent del plugin (facoltativi), scoperti automaticamente
 ├── hooks/
-│   └── hooks.json             # solo se servono hook
+│   ├── hooks.json             # PreToolUse sui tool MCP del plugin
+│   └── block-booking.mjs      # blocca i tool di prenotazione e pagamento (il plugin non prenota)
 ├── mcp-server/
 │   ├── src/
 │   │   ├── index.ts           # entrypoint: sceglie il transport (stdio)
 │   │   ├── server.ts          # crea McpServer e registra i tool (indipendente dal transport)
 │   │   ├── config.ts          # variabili d'ambiente TRAVEL_*
-│   │   ├── tools/             # un file per tool: evaluate-journeys.ts, proximity.ts, exchange-rates.ts, ...
+│   │   ├── tools/             # un file per tool: evaluate-journeys.ts, proximity.ts, search-links.ts, ...
 │   │   ├── providers/         # adapter verso le API esterne (uno per fornitore): frankfurter.ts, transitous.ts
 │   │   ├── scoring/           # logica deterministica: coincidenze, stress, comfort, fattibilità, classifiche
 │   │   ├── catalog/           # catalogo statico delle fonti dati con stima di affidabilità
@@ -215,7 +216,8 @@ Convenzioni del server MCP:
 - **Rate limit e costi** dichiarati nella descrizione del tool, con cache (TTL breve per prezzi e disponibilità, più lungo per geocoding e luoghi).
 - **Versione dell'SDK fissata** in `package.json`; prima di aggiornarla leggi le release notes.
 - **Formati**: date ISO 8601 con fuso esplicito, valute ISO 4217 con importi in unità minori o decimali, aeroporti IATA, coordinate WGS84.
-- **I prezzi riportano sempre** fornitore, data e ora della rilevazione e valuta: sono indicativi e possono cambiare.
+- **I prezzi riportano sempre** fornitore, link della fonte, data e ora della rilevazione e valuta: sono indicativi e possono cambiare.
+- **Prezzo noto → si mostra; prezzo non noto → non si stima mai**: si dice che non è disponibile e si dà il link dove verificarlo (`priceUrl` della tratta o `build_search_links`). Vedi [ADR 0004](docs/adr/0004-prezzi-fonti-voli-prenotazioni.md).
 
 ### Fase 4 — Skill e comandi
 
@@ -359,7 +361,7 @@ Una modifica è finita solo quando:
 ## 10. Cose da non fare mai
 
 - Prenotare, pagare o creare account presso fornitori: il plugin si ferma al link.
-- Inventare prezzi, orari o disponibilità quando un tool fallisce: in quel caso va detto che il dato non è disponibile.
+- Inventare o stimare prezzi, orari o disponibilità: se il dato non è noto va detto, indicando la fonte dove verificarlo di persona.
 - Fare calcoli di budget o di cambio "a mente": si usa un tool o uno script.
 - Fare commit di chiavi API o di file `.env`.
 - Aggiungere il campo `agents` a `plugin.json`.

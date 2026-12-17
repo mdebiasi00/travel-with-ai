@@ -92,6 +92,9 @@ function legFactors(leg: LegT): StressFactor[] {
     ...(leg.mode === 'bus' && hours > P.longBus.hours ? factor('long_bus', P.longBus.points, `Bus di ${formatDuration(hours * 60)}: ${route}.`) : []),
     ...(longDrive ? factor('long_drive', P.longDrive.points, `Guida di ${formatDuration(hours * 60)}: ${route}.`) : []),
     ...(leg.verified ? [] : factor('unverified_leg', P.unverifiedLeg, `Tratta non verificata da un tool: ${route}.`)),
+    ...(leg.hiddenCity
+      ? factor('hidden_city', P.hiddenCity, `Biglietto "hidden city": scendi a ${leg.to.name} prima della destinazione finale del biglietto.`)
+      : []),
   ];
 }
 

@@ -77,6 +77,7 @@ export const STRESS_POINTS = {
   longBus: { hours: 8, points: 5 },
   longDrive: { hours: 4, points: 6 },
   unverifiedLeg: 5,
+  hiddenCity: 10,
 } as const;
 
 export const STRESS_MULTIPLIERS = {

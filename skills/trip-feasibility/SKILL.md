@@ -36,6 +36,8 @@ Chiama `evaluate_journeys` con l'itinerario (e le eventuali alternative) e `prof
 
 Verdetto: `feasible`, `feasible_with_caveats`, `not_recommended`, `not_feasible`.
 
+Biglietti "hidden city" (`hiddenCity: true`): almeno "fattibile con riserva"; con bagaglio da stiva "sconsigliato", perché il bagaglio prosegue fino alla destinazione finale del biglietto.
+
 ## 4. Il parere
 
 1. Verdetto in una frase, con il punteggio di stress.
