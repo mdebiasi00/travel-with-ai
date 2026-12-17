@@ -43,6 +43,6 @@ Biglietti "hidden city" (`hiddenCity: true`): almeno "fattibile con riserva"; co
 1. Verdetto in una frase, con il punteggio di stress.
 2. I 2–3 fattori che pesano di più (dal campo `factors`), spiegati in parole semplici.
 3. Come ridurre il rischio, partendo dai suggerimenti del tool: biglietto unico, scalo più lungo, partenza precedente, notte in hotel vicino al nodo, tariffa flessibile, solo bagaglio a mano, transfer prenotato per arrivi notturni.
-4. Cosa il tool **non sa**: ritardi reali, scioperi, meteo, controlli di frontiera, chiusura serale di stazioni e aeroporti. Suggerisci di verificarli.
+4. Cosa il tool **non sa**: ritardi reali, scioperi, meteo, controlli di frontiera, chiusura serale di stazioni e aeroporti. Suggerisci di verificarli; per l'Italia gli scioperi dei trasporti sono sul calendario ufficiale del Ministero: https://scioperi.mit.gov.it
 
 Stress e tempi minimi sono **euristiche documentate** (ADR 0002), non probabilità statistiche: non presentarli come percentuali di successo.

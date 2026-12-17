@@ -52,6 +52,7 @@ describe('server MCP', () => {
       'build_search_links',
       'convert_currency',
       'evaluate_journeys',
+      'geocode_place',
       'get_exchange_rates',
       'list_data_sources',
       'rank_by_proximity',

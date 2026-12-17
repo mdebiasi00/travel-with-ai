@@ -2,9 +2,10 @@
   "mcpServers": {
     "travel": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp-server/dist/index.js"],
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp-server/dist/travel-mcp.mjs"],
       "env": {
-        "TRAVEL_CONTACT": "${TRAVEL_CONTACT:-}",
+        "TRAVEL_CONTACT": "${user_config.contact}",
+        "TRAVEL_CONTACT_FROM_SHELL": "${TRAVEL_CONTACT:-}",
         "TRAVEL_ENABLE_TRANSITOUS": "${TRAVEL_ENABLE_TRANSITOUS:-}",
         "TRAVEL_HTTP_TIMEOUT_MS": "${TRAVEL_HTTP_TIMEOUT_MS:-15000}"
       }

@@ -1,0 +1,53 @@
+{
+  "manifest_version": "0.3",
+  "name": "travel-with-ai",
+  "display_name": "travel-with-ai: organizzare i viaggi",
+  "version": "0.2.0",
+  "description": "Confronta opzioni di viaggio per prezzo, comfort, stress e fattibilità, trova coordinate, ordina gli alloggi per vicinanza, cambia valute e crea link per verificare i prezzi.",
+  "long_description": "Server MCP locale di travel-with-ai per la chat di Claude Desktop. Non prenota e non paga: cerca, confronta e indica dove verificare i prezzi. Le ricerche di voli, traghetti e hotel avvengono con i connettori (Kiwi.com, Skiplagged, Ferryhopper, trivago) da aggiungere in Impostazioni → Connettori.",
+  "author": {
+    "name": "travel-with-ai contributors"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mdebiasi00/travel-with-ai"
+  },
+  "keywords": ["viaggi", "travel", "voli", "treni", "traghetti", "alloggi"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/travel-mcp.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/travel-mcp.mjs"],
+      "env": {
+        "TRAVEL_CONTACT": "${user_config.contact}"
+      }
+    }
+  },
+  "user_config": {
+    "contact": {
+      "type": "string",
+      "title": "Contatto per gli orari dei mezzi pubblici (facoltativo)",
+      "description": "Email o indirizzo web del progetto. Serve solo a Transitous per gli orari di treni, bus e traghetti da open data. Lascia vuoto se non ti servono.",
+      "required": false,
+      "default": ""
+    }
+  },
+  "tools": [
+    { "name": "evaluate_journeys", "description": "Valuta e classifica opzioni di viaggio: prezzo, durata, comfort, stress, fattibilità." },
+    { "name": "rank_by_proximity", "description": "Ordina gli alloggi per vicinanza alle mete e filtra per capienza." },
+    { "name": "build_search_links", "description": "Link già impostati per verificare prezzi e disponibilità di persona." },
+    { "name": "geocode_place", "description": "Coordinate di città, stazioni, porti, aeroporti e monumenti (OpenStreetMap)." },
+    { "name": "get_exchange_rates", "description": "Tassi di cambio di riferimento delle banche centrali." },
+    { "name": "convert_currency", "description": "Conversione di un importo con il tasso di riferimento." },
+    { "name": "search_public_transport", "description": "Orari di treni, bus e traghetti da open data (richiede il contatto)." },
+    { "name": "list_data_sources", "description": "Fonti di dati disponibili e loro affidabilità." }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

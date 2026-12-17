@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ISO_DATETIME_WITH_OFFSET } from '../lib/time.js';
+import { ISO_DATETIME_WITH_OFFSET, isValidTimeZone, LOCAL_DATETIME } from '../lib/time.js';
 
 /** Schemi condivisi. Ogni campo ha .describe(): è ciò che il modello legge. */
 
@@ -28,6 +28,19 @@ export const IsoDateTime = z
     'Data e ora ISO 8601 con l\'offset del luogo (es. "2027-03-01T08:30:00+01:00"). Usa "Z" solo se il luogo è davvero in UTC: l\'ora locale serve a riconoscere arrivi notturni.',
   );
 
+/** Orario di una tratta: con offset, oppure ora locale senza fuso se il luogo ha `tz`. */
+export const LegDateTime = z
+  .string()
+  .refine((v) => ISO_DATETIME_WITH_OFFSET.test(v) || LOCAL_DATETIME.test(v), 'Data e ora ISO 8601, es. 2027-02-12T13:00:00+01:00')
+  .describe(
+    'Data e ora ISO 8601. Con offset (es. "2027-02-12T13:00:00+01:00") oppure ora locale senza offset (es. "2027-02-12T13:00:00", come la restituisce Kiwi): in quel caso il luogo deve avere `tz` e l\'offset lo calcola il tool, ora legale compresa.',
+  );
+
+export const TimeZone = z
+  .string()
+  .refine(isValidTimeZone, 'Fuso IANA non valido, es. "Europe/Rome"')
+  .describe('Fuso orario IANA del luogo, es. "Europe/Rome", "Europe/London", "America/New_York"');
+
 export const Coordinates = z
   .object({
     lat: z.number().min(-90).max(90).describe('Latitudine WGS84 in gradi decimali'),
@@ -49,8 +62,9 @@ export const Place = z
       .describe('Codice del nodo se noto: IATA per gli aeroporti (es. "FCO"), id di stazione o porto'),
     kind: PlaceKind.optional(),
     coord: Coordinates.optional().describe(
-      'Coordinate del nodo. Servono per stimare i trasferimenti tra nodi diversi (es. aeroporto → porto).',
+      'Coordinate del nodo, da geocode_place o dal fornitore (mai a memoria). Servono per stimare i trasferimenti tra nodi diversi.',
     ),
+    tz: TimeZone.optional().describe('Fuso IANA del luogo. Obbligatorio se gli orari della tratta non hanno offset.'),
   })
   .describe('Luogo di partenza o arrivo di una tratta');
 
@@ -105,8 +119,8 @@ export const Leg = z
     mode: TransportMode,
     from: Place,
     to: Place,
-    depart: IsoDateTime,
-    arrive: IsoDateTime,
+    depart: LegDateTime,
+    arrive: LegDateTime,
     carrier: z.string().max(100).optional().describe('Vettore o operatore, es. "Ryanair", "Trenitalia", "Grimaldi"'),
     provider: z
       .string()

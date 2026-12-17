@@ -161,8 +161,31 @@ Skiplagged è noto per i biglietti "hidden city", cioè scendere a uno scalo int
 
 In breve: per i voli **non esiste un database pubblico e gratuito di prezzi in tempo reale**, perché le tariffe sono dati proprietari delle compagnie e dei GDS. Le cose più vicine sono la cache di Travelpayouts e i dataset storici.
 
+## Scraping dei siti più famosi e altre alternative (17 dicembre, notte)
+
+**Scraping: tecnicamente possibile, ma non nel plugin.** Esistono servizi che lo fanno (attori Apify per Google Voli, Skyscanner, Booking.com, Airbnb, Trainline; Bright Data; automazione con Playwright). I motivi per non usarlo:
+- i termini d'uso dei siti lo vietano;
+- molti siti hanno protezioni anti-bot, verificate oggi: Expedia risponde HTTP 403 ed eDreams HTTP 406 ai client che non sono un browser;
+- ci sono cause in corso (Google contro SerpApi);
+- si rompe a ogni cambio del sito;
+- Claude non aiuta ad aggirare protezioni anti-bot: il controllo di sicurezza ha bloccato un tentativo di presentarsi come un altro client.
+
+**Alternative non ancora usate:**
+
+| Alternativa | Cosa dà | Stato |
+|---|---|---|
+| Navigazione assistita nel tuo browser (Claude in Chrome o il browser integrato di Desktop) | Claude apre i link di `build_search_links` e legge i prezzi che vedi tu; uso personale e a basso volume, senza aggirare protezioni né risolvere CAPTCHA | disponibile oggi |
+| Ricerca web dei prezzi "a partire da" | pagine pubbliche di operatori e comparatori, riportate con fonte e data | disponibile oggi (ricerca web di Claude) |
+| Strumenti extra di Skiplagged | previsione dei prezzi, calendari flessibili, mete "ovunque", voli premio con miglia | verificati, già nel plugin |
+| Google Travel Impact Model API | emissioni di CO2 per volo (non prezzi), ufficiale | segnalata da una fonte, da verificare |
+| OpenStreetMap (Overpass) | campeggi, rifugi, ostelli, conventi, con coordinate e contatti, senza prezzi | da verificare |
+| Ospitalità alternativa | Couchsurfing, Trustroots, Warmshowers (ciclisti), house-sitting, rifugi CAI, agriturismi: solo link | da verificare |
+| Fattibilità | calendario scioperi del Ministero dei Trasporti (solo consultazione: nessun feed documentato), Viaggiare Sicuri, requisiti di ingresso | il calendario è già linkato nella skill |
+| Treni con API comunitarie | interfacce non ufficiali di Deutsche Bahn (anche prezzi di tratte internazionali) e Viaggiatreno (ritardi in tempo reale) | non ufficiali, da valutare |
+
 ## Fonti
 
+- Calendario scioperi: [MIT](https://www.mit.gov.it/calendario-scioperi)
 - Skiplagged MCP: [skiplagged.github.io/mcp](https://skiplagged.github.io/mcp)
 - Google Voli senza API: [DEV Community](https://dev.to/ktemia/google-flights-api-there-isnt-an-official-one-2026-4k8m), [vorplabs](https://vorplabs.com/agent-tools/google-flights-api-cli)
 - fli: [GitHub punitarani/fli](https://github.com/punitarani/fli)

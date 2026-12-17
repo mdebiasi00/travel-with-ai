@@ -42,8 +42,10 @@ describe('schema Leg', () => {
     assert.equal(Leg.safeParse({ ...base, bookingUrl: 'data:text/html,x' }).success, false);
   });
 
-  it('rifiuta orari senza fuso', () => {
-    assert.equal(Leg.safeParse({ ...base, depart: '2027-03-01T09:00:00' }).success, false);
+  it('accetta orari con offset o locali (il fuso si controlla in evaluate_journeys), rifiuta testo libero', () => {
+    assert.equal(Leg.safeParse({ ...base, depart: '2027-03-01T09:00:00' }).success, true);
+    assert.equal(Leg.safeParse({ ...base, depart: 'domani alle 9' }).success, false);
+    assert.equal(Leg.safeParse({ ...base, from: { name: 'A', tz: 'Europa/Roma' } }).success, false);
   });
 });
 

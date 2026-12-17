@@ -13,7 +13,7 @@ npm run build
 cd ..
 ```
 
-`npm run build` crea `mcp-server/dist/`, che il plugin avvia. Va rifatto dopo ogni modifica al codice del server.
+`npm run build` crea `mcp-server/dist/travel-mcp.mjs`, il file unico che il plugin avvia. Va rifatto (e incluso nel commit) dopo ogni modifica al codice del server. Per *usare* il plugin non serve: il file è già nel repository.
 
 ## 1. Test automatici (circa 1 minuto)
 
@@ -26,14 +26,24 @@ cd ..
 claude plugin validate .
 ```
 
-Atteso: 58 test superati, nessun errore di tipi o di lint, validazione superata (con il solo avviso sull'autore mancante). I test non fanno chiamate di rete: le risposte di Frankfurter e Transitous sono simulate.
+Atteso: 67 test superati, nessun errore di tipi o di lint, validazione superata (con il solo avviso sull'autore mancante). I test non fanno chiamate di rete: le risposte dei fornitori sono simulate. Un test controlla anche che `dist/travel-mcp.mjs` sia aggiornato e che parta da solo.
+
+## 1b. Prova con dati veri (circa 30 secondi)
+
+```powershell
+cd mcp-server
+npm run live-check
+cd ..
+```
+
+Interroga davvero Kiwi, Skiplagged, Ferryhopper, trivago, Photon e Frankfurter, poi valuta i voli trovati con `evaluate_journeys`. Atteso: tutte le righe `OK`. Per un'altra tratta: `npm run live-check -- --from FCO --to CTA --date 2027-03-20`. Con `TRAVEL_CONTACT` impostato prova anche gli orari di Transitous.
 
 ## 2. Provare i tool del server a mano (MCP Inspector)
 
 Con interfaccia grafica, che si apre nel browser:
 
 ```powershell
-npx @modelcontextprotocol/inspector node mcp-server/dist/index.js
+npx @modelcontextprotocol/inspector node mcp-server/dist/travel-mcp.mjs
 ```
 
 Scegli **Tools → List Tools**, poi un tool, compila gli argomenti e premi **Run Tool**.
@@ -41,7 +51,7 @@ Scegli **Tools → List Tools**, poi un tool, compila gli argomenti e premi **Ru
 Da riga di comando (comando verificato il 17/12/2026):
 
 ```powershell
-npx @modelcontextprotocol/inspector --cli node mcp-server/dist/index.js --method tools/call --tool-name build_search_links --tool-arg kind=flight --tool-arg from=MXP --tool-arg to=FCO --tool-arg date=2027-06-14 --tool-arg 'party={\"adults\":2}'
+npx @modelcontextprotocol/inspector --cli node mcp-server/dist/travel-mcp.mjs --method tools/call --tool-name build_search_links --tool-arg kind=flight --tool-arg from=MXP --tool-arg to=FCO --tool-arg date=2027-06-14 --tool-arg 'party={\"adults\":2}'
 ```
 
 Con Node 24.17 l'Inspector 2.19 mostra l'avviso `EBADENGINE` (chiede Node 24.22 o successivo) ma funziona.

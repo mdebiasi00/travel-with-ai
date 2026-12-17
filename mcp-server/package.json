@@ -1,6 +1,6 @@
 {
   "name": "travel-with-ai-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "description": "Server MCP di travel-with-ai: valutazione dei percorsi (prezzo, durata, comfort, stress, fattibilità), vicinanza degli alloggi, cambi valuta e orari dei trasporti da open data.",
@@ -10,8 +10,11 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "dev": "tsc -p tsconfig.build.json --watch",
+    "build": "node scripts/bundle.mjs",
+    "check:bundle": "node scripts/bundle.mjs --check",
+    "dev": "tsc -p tsconfig.json --noEmit --watch",
+    "live-check": "node scripts/live-check.mjs",
+    "pack:desktop": "node scripts/pack-desktop.mjs",
     "test": "tsc -p tsconfig.test.json && node --test \"build-test/tests/**/*.test.js\"",
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit -p tsconfig.json"
@@ -21,8 +24,10 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
+    "esbuild-wasm": "0.28.2",
     "eslint": "10.17.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0"

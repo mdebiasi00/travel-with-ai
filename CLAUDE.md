@@ -35,12 +35,14 @@ travel-with-ai/
 │   │   └── references/journey-format.md
 │   ├── lodging-finder/SKILL.md      # alloggi per capienza, vicinanza e fascia di prezzo
 │   ├── trip-feasibility/SKILL.md    # parere su stress e fattibilità di un itinerario
+│   ├── travel-guide/SKILL.md        # guida per l'utente: cosa fa, come usarlo, controllo della configurazione
 │   └── wild-routes/                 # percorsi insoliti e "assurdi" ma verificati
 │       ├── SKILL.md
 │       └── references/unusual-modes.md
 ├── commands/
 │   ├── plan-journey.md
 │   ├── find-stay.md
+│   ├── travel-help.md
 │   └── wild-routes.md
 ├── agents/                    # subagent del plugin (facoltativi), scoperti automaticamente
 ├── hooks/
@@ -57,16 +59,18 @@ travel-with-ai/
 │   │   ├── catalog/           # catalogo statico delle fonti dati con stima di affidabilità
 │   │   ├── schemas/           # schemi zod condivisi (Money, Party, Place, Leg, Journey, ...)
 │   │   └── lib/               # cache, http con allowlist, errori, logging, tempo
+│   ├── dist/travel-mcp.mjs    # server in un unico file (versionato): il plugin lo avvia senza npm install
+│   ├── scripts/               # bundle.mjs (crea il file unico), live-check.mjs (prova con dati veri), pack-desktop.mjs
 │   ├── tests/                 # node:test sul codice compilato (vedi §7)
 │   ├── package.json
 │   ├── tsconfig.json          # typecheck di src + tests
-│   ├── tsconfig.build.json    # build → dist/
 │   └── tsconfig.test.json     # build dei test → build-test/
 ├── docs/
 │   ├── PRD.md                 # generato con /plan-prd
 │   ├── research/              # ricerche su fornitori e API (con stime di affidabilità)
 │   └── adr/                   # Architecture Decision Records
 ├── .env.example               # nomi delle variabili d'ambiente, MAI valori reali
+├── desktop/manifest.json      # estensione .mcpb per la chat di Claude Desktop (npm run pack:desktop → release/)
 ├── LICENSE                    # MIT
 └── CLAUDE.md
 ```
@@ -299,12 +303,15 @@ Dalla cartella `mcp-server/`:
 
 ```bash
 npm install
-npm run build        # tsc → dist/
-npm run dev          # avvio in watch
+npm run build        # esbuild-wasm → dist/travel-mcp.mjs (file unico, da includere nel commit)
+npm run check:bundle # verifica che dist/travel-mcp.mjs sia aggiornato (lo fa anche npm test)
+npm run live-check   # prova con dati veri: Kiwi, Skiplagged, Ferryhopper, trivago, Photon, Frankfurter
+npm run pack:desktop # crea release/travel-with-ai-<versione>.mcpb per la chat di Claude Desktop
+npm run dev          # typecheck in watch
 npm test             # tsc → build-test/ + node --test (vitest è bloccato dal controllo app di Windows, ADR 0001)
 npm run lint
 npm run typecheck
-npx @modelcontextprotocol/inspector node dist/index.js   # prova i tool a mano
+npx @modelcontextprotocol/inspector node dist/travel-mcp.mjs   # prova i tool a mano
 ```
 
 Dalla radice del repository:

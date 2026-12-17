@@ -1,7 +1,11 @@
 node_modules/
-mcp-server/dist/
+# Il server impacchettato in un unico file è versionato: il plugin lo avvia senza npm install.
+mcp-server/dist/*
+!mcp-server/dist/travel-mcp.mjs
 mcp-server/build-test/
+release/
 coverage/
 .env
 .env.*
 !.env.example
+.omc/

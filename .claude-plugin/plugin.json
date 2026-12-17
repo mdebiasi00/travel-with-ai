@@ -1,8 +1,17 @@
 {
   "name": "travel-with-ai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Organizza il viaggio verso una o più mete: confronta voli, treni, bus, traghetti, combinazioni insolite e alloggi per prezzo, comfort, vicinanza, stress e fattibilità. Cerca e confronta, non prenota.",
   "license": "MIT",
   "repository": "https://github.com/mdebiasi00/travel-with-ai",
-  "keywords": ["travel", "viaggi", "voli", "treni", "traghetti", "alloggi", "mcp"]
+  "keywords": ["travel", "viaggi", "voli", "treni", "traghetti", "alloggi", "mcp"],
+  "userConfig": {
+    "contact": {
+      "type": "string",
+      "title": "Contatto per gli orari dei mezzi pubblici (facoltativo)",
+      "description": "Email o indirizzo web del progetto. Serve solo a Transitous per gli orari di treni, bus e traghetti da open data. Lascia vuoto se non ti servono.",
+      "required": false,
+      "default": ""
+    }
+  }
 }

@@ -1,5 +1,5 @@
 import { ToolError } from '../lib/errors.js';
-import { minutesBetween } from '../lib/time.js';
+import { ISO_DATETIME_WITH_OFFSET, localToZonedIso, minutesBetween } from '../lib/time.js';
 import type { FxRatesT, JourneyT, MoneyT, PartyT, TransportModeT } from '../schemas/common.js';
 import { computeComfort, type ComfortReport } from './comfort.js';
 import { analyzeConnections, mainLegIndexes, type ConnectionAnalysis } from './connections.js';
@@ -68,6 +68,28 @@ export function convertToCurrency(money: MoneyT, currency: string, fx: FxRatesT 
   return money.amount / rate;
 }
 
+/** Porta tutti gli orari a ISO con offset usando il fuso del luogo quando il fornitore dà l'ora locale. */
+export function normalizeJourney(journey: JourneyT): JourneyT {
+  const withOffset = (value: string, tz: string | undefined, where: string): string => {
+    if (ISO_DATETIME_WITH_OFFSET.test(value)) return value;
+    if (!tz) {
+      throw new ToolError(
+        'INVALID_INPUT',
+        `Opzione "${journey.id}", ${where}: l'orario "${value}" non ha fuso. Aggiungi l'offset (es. +01:00) oppure il fuso IANA del luogo in tz (es. "Europe/Rome").`,
+      );
+    }
+    return localToZonedIso(value, tz);
+  };
+  return {
+    ...journey,
+    legs: journey.legs.map((leg, i) => ({
+      ...leg,
+      depart: withOffset(leg.depart, leg.from.tz, `tratta ${i + 1}, partenza da ${leg.from.name}`),
+      arrive: withOffset(leg.arrive, leg.to.tz ?? leg.from.tz, `tratta ${i + 1}, arrivo a ${leg.to.name}`),
+    })),
+  };
+}
+
 function validateLegs(journey: JourneyT): void {
   journey.legs.forEach((leg, i) => {
     if (minutesBetween(leg.depart, leg.arrive) < 0) {
@@ -116,11 +138,12 @@ function noveltyScore(modes: readonly TransportModeT[]): number {
 
 /** Valutazione completa di un'opzione: prezzo, coincidenze, stress, comfort, fattibilità e originalità. */
 export function evaluateJourney(
-  journey: JourneyT,
+  input: JourneyT,
   party: PartyT,
   currency: string,
   fx: FxRatesT | undefined,
 ): JourneyEvaluation {
+  const journey = normalizeJourney(input);
   validateLegs(journey);
   const connections = analyzeConnections(journey, party);
   const stress = computeStress(journey, party, connections);

@@ -152,6 +152,17 @@ export const SOURCES: readonly DataSource[] = [
     reliability: { company: 60, tool: 70 },
   },
   {
+    id: 'photon',
+    name: 'Photon (tool locale geocode_place)',
+    categories: ['maps'],
+    access: 'local_tool',
+    official: true,
+    endpoint: 'https://photon.komoot.io/api/',
+    requires: 'Nessuna chiave. Uso "equo": cache di 7 giorni e limite locale di 1000 richieste al giorno.',
+    notes: 'Coordinate di città, stazioni, porti, aeroporti e monumenti da OpenStreetMap. Attribuzione a OpenStreetMap obbligatoria.',
+    reliability: { company: 70, tool: 80 },
+  },
+  {
     id: 'frankfurter',
     name: 'Frankfurter (tool locali get_exchange_rates / convert_currency)',
     categories: ['fx'],

@@ -33,13 +33,14 @@ Se un server ha nomi di tool diversi da quelli attesi, usa quelli che espone.
 
 1. Cerca **in parallelo** i blocchi indipendenti: aeroporti e porti alternativi entro ~150 km, stazioni dell'alta velocità, bus e treni notte.
 2. Esplora combinazioni multimodali: volo + treno, treno + traghetto, bus notturno, volo verso un hub e traghetto, auto più traghetto.
-3. Converti ogni risultato nel formato `Journey` descritto in [references/journey-format.md](references/journey-format.md):
+3. Coordinate di stazioni, porti, aeroporti e mete: sempre con `geocode_place`, mai a memoria.
+4. Converti ogni risultato nel formato `Journey` descritto in [references/journey-format.md](references/journey-format.md), seguendo le regole per ogni fonte in [references/sources-mapping.md](references/sources-mapping.md) (orari di Kiwi senza fuso, hidden city di Skiplagged, buchi di Ferryhopper):
    - tratte in ordine cronologico, orari ISO 8601 **con l'offset del luogo**;
    - `provider` sempre valorizzato, `price` totale per l'intero gruppo con `priceUrl` e `priceObservedAt`, `bookingUrl` se disponibile;
    - `ticketGroup` uguale **solo** quando le tratte sono sullo stesso biglietto o PNR. Nel dubbio, biglietti separati;
    - biglietti "hidden city" (Skiplagged): `hiddenCity: true`;
    - collegamenti tra nodi diversi (aeroporto → porto): cercali con `search_public_transport`, altrimenti aggiungi la tratta con `verified: false`.
-4. Punta a 4–12 opzioni **davvero diverse**, non varianti minime della stessa.
+5. Punta a 4–12 opzioni **davvero diverse**, non varianti minime della stessa.
 
 ### Prezzi
 
