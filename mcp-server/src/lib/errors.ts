@@ -31,6 +31,7 @@ export interface ToolErrorPayload {
   error: { code: ErrorCode; message: string; retryable: boolean };
 }
 
+/** Converte qualsiasi eccezione nel formato di errore dei tool; gli errori imprevisti diventano INTERNAL senza dettagli. */
 export function toErrorPayload(err: unknown): ToolErrorPayload {
   if (err instanceof ToolError) {
     return { error: { code: err.code, message: err.message, retryable: err.retryable } };

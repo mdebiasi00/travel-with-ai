@@ -5,7 +5,8 @@
  * strumento = qualità, ufficialità e stabilità dell'accesso.
  */
 export type SourceCategory = 'flights' | 'trains' | 'buses' | 'ferries' | 'multimodal' | 'lodging' | 'maps' | 'fx' | 'unusual';
-export type SourceAccess = 'plugin_mcp' | 'local_tool' | 'claude_connector' | 'link_out';
+/** plugin_mcp = nel .mcp.json del plugin; optional_mcp = MCP da aggiungere a mano (con chiave). */
+export type SourceAccess = 'plugin_mcp' | 'optional_mcp' | 'local_tool' | 'claude_connector' | 'link_out';
 
 export interface DataSource {
   id: string;
@@ -88,7 +89,7 @@ export const SOURCES: readonly DataSource[] = [
     id: 'google-maps',
     name: 'Google Maps Experience agent tools (ex Grounding Lite)',
     categories: ['maps'],
-    access: 'link_out',
+    access: 'optional_mcp',
     official: true,
     endpoint: 'https://mapstools.googleapis.com/mcp',
     requires: 'Progetto Google Cloud con API key o OAuth: a pagamento oltre le soglie gratuite.',

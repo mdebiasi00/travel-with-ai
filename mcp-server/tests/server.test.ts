@@ -133,6 +133,21 @@ describe('server MCP', () => {
     assert.deepEqual(data.excluded.map((e) => e.id), ['piccolo']);
   });
 
+  it('get_exchange_rates e convert_currency usano Frankfurter con una sola chiamata grazie alla cache', async () => {
+    const f = fakeFetch(() =>
+      new Response(JSON.stringify([{ date: '2026-12-17', base: 'EUR', quote: 'USD', rate: 1.07 }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    const c = await connect(f.fn);
+    const rates = await c.callTool({ name: 'get_exchange_rates', arguments: { base: 'EUR', quotes: ['USD'] } });
+    assertPartial(rates.structuredContent, { provider: 'frankfurter', base: 'EUR', rates: { USD: 1.07 } });
+    const converted = await c.callTool({ name: 'convert_currency', arguments: { amount: 100, from: 'EUR', to: 'USD' } });
+    assertPartial(converted.structuredContent, { rate: 1.07, converted: 107 });
+    assert.equal(f.calls.length, 1);
+  });
+
   it('list_data_sources filtra per categoria', async () => {
     const c = await connect();
     const result = await c.callTool({ name: 'list_data_sources', arguments: { category: 'ferries' } });

@@ -14,6 +14,7 @@ export interface TravelConfig {
 
 const truthy = (value: string): boolean => ['1', 'true', 'yes', 'si', 'sì'].includes(value.toLowerCase());
 
+/** Legge la configurazione dalle variabili d'ambiente TRAVEL_*. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): TravelConfig {
   const contact = env.TRAVEL_CONTACT?.trim() || undefined;
   const transitousFlag = env.TRAVEL_ENABLE_TRANSITOUS?.trim() ?? '';
@@ -25,6 +26,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): TravelConfig {
   };
 }
 
+/** User-Agent per le API esterne: nome, versione e, se configurato, il contatto. */
 export function userAgent(config: TravelConfig): string {
   return `${SERVER_NAME}/${SERVER_VERSION}${config.contact ? ` (+${config.contact})` : ''}`;
 }

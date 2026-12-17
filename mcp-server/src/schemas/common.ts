@@ -123,7 +123,11 @@ export const Leg = z
       .boolean()
       .optional()
       .describe('true se la tratta notturna ha cuccetta, vagone letto o cabina'),
-    bookingUrl: z.url().max(2000).optional().describe('Link alla pagina del fornitore per prenotare'),
+    bookingUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2000)
+      .optional()
+      .describe('Link http(s) alla pagina del fornitore per prenotare. Altri schemi (javascript:, data:) sono rifiutati.'),
     verified: z
       .boolean()
       .default(true)

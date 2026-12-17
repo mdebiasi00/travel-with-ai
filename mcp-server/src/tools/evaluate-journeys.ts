@@ -20,55 +20,60 @@ Regole:
 Calcolo locale e deterministico: nessuna chiamata esterna, nessun costo. Stress e comfort sono euristiche documentate (ADR 0002), non statistiche.
 Output: { evaluatedAt, currency, journeys[], rankings[], paretoOptimal[], notes[] }.`;
 
+const EvaluateInput = z.object({
+  party: Party,
+  currency: CurrencyCode.describe('Valuta in cui confrontare i prezzi, es. "EUR"'),
+  fxRates: FxRates.optional().describe(
+    'Necessario solo se qualche prezzo è in un\'altra valuta: output di get_exchange_rates con base = currency',
+  ),
+  journeys: z.array(Journey).min(1).max(30).describe('Opzioni da valutare (da 1 a 30), con id univoci'),
+  profiles: z
+    .array(z.enum(PROFILE_NAMES))
+    .min(1)
+    .optional()
+    .describe('Profili per cui stilare la classifica. Se omesso: tutti.'),
+  customWeights: Weights.optional().describe('Profilo personalizzato aggiuntivo, se l\'utente ha priorità particolari'),
+});
+
+type EvaluateArgs = z.infer<typeof EvaluateInput>;
+
+const NOTES = [
+  'Prezzi indicativi: riportano fornitore e momento della rilevazione e vanno riconfermati sul sito del fornitore prima di prenotare.',
+  'Stress, comfort e tempi di coincidenza sono stime euristiche (ADR 0002), non probabilità statistiche.',
+];
+
+/** Valuta tutte le opzioni e stila le classifiche per i profili richiesti. */
+export function evaluateAll(args: EvaluateArgs, now: Date): Record<string, unknown> {
+  const duplicate = args.journeys.find((j, i) => args.journeys.findIndex((other) => other.id === j.id) !== i);
+  if (duplicate) throw new ToolError('INVALID_INPUT', `Id di opzione duplicato: "${duplicate.id}".`);
+
+  const evaluations = args.journeys.map((j) => evaluateJourney(j, args.party, args.currency, args.fxRates));
+  const rankings = [
+    ...(args.profiles ?? PROFILE_NAMES).map((name) =>
+      rankForProfile(evaluations, name, PROFILES[name].label, PROFILES[name].weights),
+    ),
+    ...(args.customWeights ? [rankForProfile(evaluations, 'custom', 'Personalizzato', args.customWeights)] : []),
+  ];
+  return {
+    evaluatedAt: now.toISOString(),
+    currency: args.currency,
+    journeys: evaluations,
+    rankings,
+    paretoOptimal: paretoOptimal(evaluations),
+    notes: NOTES,
+  };
+}
+
+/** Registra il tool evaluate_journeys. */
 export function registerEvaluateJourneys(server: McpServer, deps: ToolDeps): void {
   server.registerTool(
     'evaluate_journeys',
     {
       title: 'Valuta e classifica opzioni di viaggio',
       description: DESCRIPTION,
-      inputSchema: {
-        party: Party,
-        currency: CurrencyCode.describe('Valuta in cui confrontare i prezzi, es. "EUR"'),
-        fxRates: FxRates.optional().describe(
-          'Necessario solo se qualche prezzo è in un\'altra valuta: output di get_exchange_rates con base = currency',
-        ),
-        journeys: z.array(Journey).min(1).max(30).describe('Opzioni da valutare (da 1 a 30), con id univoci'),
-        profiles: z
-          .array(z.enum(PROFILE_NAMES))
-          .min(1)
-          .optional()
-          .describe('Profili per cui stilare la classifica. Se omesso: tutti.'),
-        customWeights: Weights.optional().describe('Profilo personalizzato aggiuntivo, se l\'utente ha priorità particolari'),
-      },
+      inputSchema: EvaluateInput.shape,
       annotations: READ_ONLY_LOCAL,
     },
-    async (args) =>
-      runTool('evaluate_journeys', deps.logger, () => {
-        const ids = new Set<string>();
-        for (const journey of args.journeys) {
-          if (ids.has(journey.id)) throw new ToolError('INVALID_INPUT', `Id di opzione duplicato: "${journey.id}".`);
-          ids.add(journey.id);
-        }
-
-        const evaluations = args.journeys.map((j) => evaluateJourney(j, args.party, args.currency, args.fxRates));
-        const rankings = (args.profiles ?? PROFILE_NAMES).map((name) =>
-          rankForProfile(evaluations, name, PROFILES[name].label, PROFILES[name].weights),
-        );
-        if (args.customWeights) {
-          rankings.push(rankForProfile(evaluations, 'custom', 'Personalizzato', args.customWeights));
-        }
-
-        return {
-          evaluatedAt: deps.now().toISOString(),
-          currency: args.currency,
-          journeys: evaluations,
-          rankings,
-          paretoOptimal: paretoOptimal(evaluations),
-          notes: [
-            'Prezzi indicativi: riportano fornitore e momento della rilevazione e vanno riconfermati sul sito del fornitore prima di prenotare.',
-            'Stress, comfort e tempi di coincidenza sono stime euristiche (ADR 0002), non probabilità statistiche.',
-          ],
-        };
-      }),
+    async (args) => runTool('evaluate_journeys', deps.logger, () => evaluateAll(args, deps.now())),
   );
 }

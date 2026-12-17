@@ -12,7 +12,8 @@ export function haversineKm(a: CoordinatesT, b: CoordinatesT): number {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-export const round = (value: number, decimals = 2): number => {
+/** Arrotonda a `decimals` cifre decimali. */
+export const round =(value: number, decimals = 2): number => {
   const f = 10 ** decimals;
   return Math.round(value * f) / f;
 };

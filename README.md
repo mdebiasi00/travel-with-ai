@@ -20,7 +20,7 @@ Perché questa architettura: [ADR 0001](docs/adr/0001-architettura-ibrida.md). C
 
 ## Avvio in locale
 
-Requisiti: Node.js 20 o successivo, Claude Code.
+Requisiti: Node.js 22 o successivo, Claude Code.
 
 ```bash
 cd mcp-server

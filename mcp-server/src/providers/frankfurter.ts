@@ -39,6 +39,7 @@ export class FrankfurterProvider {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /** Tassi più recenti da `base` verso `quotes`; risultati in cache per 6 ore. */
   async latest(base: string, quotes: readonly string[]): Promise<ExchangeRates> {
     const wanted = [...new Set(quotes.filter((q) => q !== base))].sort();
     const includesBase = quotes.includes(base);

@@ -15,6 +15,7 @@ export interface ParsedIso {
   localHour: number;
 }
 
+/** Legge una data ISO 8601 con fuso esplicito; lancia INVALID_INPUT se il formato non è valido. */
 export function parseIso(iso: string): ParsedIso {
   const match = ISO_DATETIME_WITH_OFFSET.exec(iso);
   const epochMs = Date.parse(iso);
@@ -29,6 +30,7 @@ export function parseIso(iso: string): ParsedIso {
   return { epochMs, offsetMinutes, localHour: Number(match[4]) };
 }
 
+/** Minuti tra due istanti ISO, anche con fusi diversi (negativo se `toIso` precede `fromIso`). */
 export function minutesBetween(fromIso: string, toIso: string): number {
   return Math.round((parseIso(toIso).epochMs - parseIso(fromIso).epochMs) / MINUTE);
 }
@@ -101,6 +103,7 @@ export function toZonedIso(instantIso: string, timeZone: string | undefined): st
   )}:${pad(abs % 60)}`;
 }
 
+/** Durata leggibile in italiano, es. "2 h 15 min". */
 export function formatDuration(minutes: number): string {
   const sign = minutes < 0 ? '-' : '';
   const abs = Math.abs(Math.round(minutes));

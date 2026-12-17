@@ -20,6 +20,13 @@ export const TRANSITOUS_ATTRIBUTION =
   'Orari: Transitous (https://transitous.org/sources/) su dati open data e © contributori OpenStreetMap.';
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const DAILY_PLAN_BUDGET = 700;
+/** Stessi limiti di Place.name e Leg.carrier: i risultati devono poter tornare in evaluate_journeys. */
+const NAME_MAX = 200;
+const CARRIER_MAX = 100;
+const PLAN_NOTES = [
+  'Orari da open data: prezzi e biglietti NON inclusi, vanno verificati sul sito dell\'operatore.',
+  'I cambi tra veicoli diversi sono trattati come biglietti separati, perché il fornitore non indica i biglietti.',
+];
 
 export const TRANSITOUS_TRANSIT_MODES = [
   'RAIL',
@@ -89,15 +96,16 @@ const LegSchema = z.object({
   realTime: z.boolean().optional(),
 });
 
-const PlanResponse = z.object({
-  itineraries: z.array(
-    z.object({
-      duration: z.number(),
-      transfers: z.number(),
-      legs: z.array(LegSchema).min(1),
-    }),
-  ),
+const ItinerarySchema = z.object({
+  duration: z.number(),
+  transfers: z.number(),
+  legs: z.array(LegSchema).min(1),
 });
+
+const PlanResponse = z.object({ itineraries: z.array(ItinerarySchema) });
+
+type ApiLeg = z.infer<typeof LegSchema>;
+type ApiItinerary = z.infer<typeof ItinerarySchema>;
 
 export interface PlanQuery {
   from: CoordinatesT;
@@ -113,13 +121,69 @@ export interface PlanQuery {
 export interface PlanResult {
   provider: 'transitous';
   journeys: JourneyT[];
-  cancelledLegsSkipped: number;
+  cancelledItinerariesSkipped: number;
   attribution: string;
   fetchedAt: string;
   notes: string[];
 }
 
 const coordParam = (c: CoordinatesT): string => `${c.lat.toFixed(6)},${c.lon.toFixed(6)}`;
+
+/** Accorcia i testi del fornitore: sono dati esterni e non devono superare i limiti degli schemi. */
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+function buildPlanUrl(query: PlanQuery): URL {
+  const url = new URL(`https://${TRANSITOUS_HOST}/api/v6/plan`);
+  url.searchParams.set('fromPlace', coordParam(query.from));
+  url.searchParams.set('toPlace', coordParam(query.to));
+  if (query.time) url.searchParams.set('time', query.time);
+  url.searchParams.set('arriveBy', String(query.arriveBy));
+  url.searchParams.set('numItineraries', String(query.maxItineraries));
+  url.searchParams.set('maxItineraries', String(query.maxItineraries));
+  url.searchParams.set('detailedLegs', 'false');
+  if (query.transitModes && query.transitModes.length > 0) {
+    url.searchParams.set('transitModes', query.transitModes.join(','));
+  }
+  return url;
+}
+
+/** Stesso veicolo (interline) = stesso gruppo di biglietto; altrimenti biglietti separati. */
+function ticketGroups(legs: readonly ApiLeg[], itineraryIdx: number): (string | undefined)[] {
+  let group = 0;
+  return legs.map((leg, i) => {
+    if (i > 0 && !leg.interlineWithPreviousLeg) group++;
+    const interlined = leg.interlineWithPreviousLeg || legs[i + 1]?.interlineWithPreviousLeg;
+    return interlined ? `transitous-${itineraryIdx}-${group}` : undefined;
+  });
+}
+
+function toLeg(leg: ApiLeg, isFirst: boolean, isLast: boolean, query: PlanQuery, ticketGroup: string | undefined): LegT {
+  const fromName = isFirst && query.fromName ? query.fromName : leg.from.name;
+  const toName = isLast && query.toName ? query.toName : leg.to.name;
+  const carrier = [leg.agencyName, leg.displayName ?? leg.routeShortName].filter(Boolean).join(' ');
+  return {
+    mode: MODE_MAP[leg.mode] ?? 'other',
+    from: { name: clip(fromName, NAME_MAX), coord: { lat: leg.from.lat, lon: leg.from.lon } },
+    to: { name: clip(toName, NAME_MAX), coord: { lat: leg.to.lat, lon: leg.to.lon } },
+    depart: toZonedIso(leg.startTime, leg.from.tz),
+    arrive: toZonedIso(leg.endTime, leg.to.tz ?? leg.from.tz),
+    ...(carrier ? { carrier: clip(carrier, CARRIER_MAX) } : {}),
+    provider: 'transitous',
+    ...(ticketGroup ? { ticketGroup } : {}),
+    verified: true,
+  };
+}
+
+function toJourney(itinerary: ApiItinerary, idx: number, query: PlanQuery): JourneyT {
+  const groups = ticketGroups(itinerary.legs, idx);
+  const lastIdx = itinerary.legs.length - 1;
+  return {
+    id: `transitous-${idx + 1}`,
+    label: `Trasporto pubblico ${idx + 1} (${itinerary.transfers} cambi)`,
+    legs: itinerary.legs.map((leg, i) => toLeg(leg, i === 0, i === lastIdx, query, groups[i])),
+    extraCosts: [],
+  };
+}
 
 export class TransitousProvider {
   private readonly cache = new TtlCache<PlanResult>(CACHE_TTL_MS);
@@ -130,6 +194,7 @@ export class TransitousProvider {
     private readonly http: HttpClient,
     private readonly config: TravelConfig,
     private readonly now: () => Date = () => new Date(),
+    private readonly dailyBudget: number = DAILY_PLAN_BUDGET,
   ) {}
 
   /** Stato per list_data_sources. */
@@ -158,33 +223,21 @@ export class TransitousProvider {
       this.windowStart = nowMs;
       this.requestsInWindow = 0;
     }
-    if (this.requestsInWindow >= DAILY_PLAN_BUDGET) {
+    if (this.requestsInWindow >= this.dailyBudget) {
       throw new ToolError(
         'RATE_LIMITED',
-        `Raggiunto il limite locale di ${DAILY_PLAN_BUDGET} ricerche Transitous in 24 ore (politica d'uso del servizio).`,
+        `Raggiunto il limite locale di ${this.dailyBudget} ricerche Transitous in 24 ore (politica d'uso del servizio).`,
         true,
       );
     }
     this.requestsInWindow++;
   }
 
+  /** Cerca itinerari con i mezzi pubblici; risultati in cache per 10 minuti. */
   async plan(query: PlanQuery): Promise<PlanResult> {
     this.assertUsable();
-
-    const url = new URL(`https://${TRANSITOUS_HOST}/api/v6/plan`);
-    url.searchParams.set('fromPlace', coordParam(query.from));
-    url.searchParams.set('toPlace', coordParam(query.to));
-    if (query.time) url.searchParams.set('time', query.time);
-    url.searchParams.set('arriveBy', String(query.arriveBy));
-    url.searchParams.set('numItineraries', String(query.maxItineraries));
-    url.searchParams.set('maxItineraries', String(query.maxItineraries));
-    url.searchParams.set('detailedLegs', 'false');
-    if (query.transitModes && query.transitModes.length > 0) {
-      url.searchParams.set('transitModes', query.transitModes.join(','));
-    }
-
-    const key = url.search;
-    const cached = this.cache.get(key);
+    const url = buildPlanUrl(query);
+    const cached = this.cache.get(url.search);
     if (cached) return cached;
 
     this.consumeBudget();
@@ -193,57 +246,19 @@ export class TransitousProvider {
       throw new ToolError('UPSTREAM_BAD_RESPONSE', 'Transitous ha restituito un formato inatteso.');
     }
 
-    let cancelledLegsSkipped = 0;
-    const journeys: JourneyT[] = [];
-    parsed.data.itineraries.slice(0, query.maxItineraries).forEach((itinerary, idx) => {
-      if (itinerary.legs.some((l) => l.cancelled)) {
-        cancelledLegsSkipped++;
-        return;
-      }
-      let ticketGroup = 0;
-      const legs: LegT[] = itinerary.legs.map((leg, legIdx) => {
-        if (legIdx > 0 && !leg.interlineWithPreviousLeg) ticketGroup++;
-        const mode = MODE_MAP[leg.mode] ?? 'other';
-        const line = leg.displayName ?? leg.routeShortName;
-        const fromName = legIdx === 0 && query.fromName ? query.fromName : leg.from.name;
-        const toName = legIdx === itinerary.legs.length - 1 && query.toName ? query.toName : leg.to.name;
-        return {
-          mode,
-          from: { name: fromName, coord: { lat: leg.from.lat, lon: leg.from.lon } },
-          to: { name: toName, coord: { lat: leg.to.lat, lon: leg.to.lon } },
-          depart: toZonedIso(leg.startTime, leg.from.tz),
-          arrive: toZonedIso(leg.endTime, leg.to.tz ?? leg.from.tz),
-          ...(leg.agencyName || line
-            ? { carrier: [leg.agencyName, line].filter(Boolean).join(' ').slice(0, 100) }
-            : {}),
-          provider: 'transitous',
-          // Stesso veicolo (interline) = nessun cambio reale. Altrimenti biglietti non noti: separati.
-          ...(leg.interlineWithPreviousLeg || itinerary.legs[legIdx + 1]?.interlineWithPreviousLeg
-            ? { ticketGroup: `transitous-${idx}-${ticketGroup}` }
-            : {}),
-          verified: true,
-        };
-      });
-      journeys.push({
-        id: `transitous-${idx + 1}`,
-        label: `Trasporto pubblico ${idx + 1} (${itinerary.transfers} cambi)`,
-        legs,
-        extraCosts: [],
-      });
-    });
-
+    const itineraries = parsed.data.itineraries.slice(0, query.maxItineraries);
+    const journeys = itineraries.flatMap((itinerary, idx) =>
+      itinerary.legs.some((leg) => leg.cancelled) ? [] : [toJourney(itinerary, idx, query)],
+    );
     const result: PlanResult = {
       provider: 'transitous',
       journeys,
-      cancelledLegsSkipped,
+      cancelledItinerariesSkipped: itineraries.length - journeys.length,
       attribution: TRANSITOUS_ATTRIBUTION,
       fetchedAt: this.now().toISOString(),
-      notes: [
-        'Orari da open data: prezzi e biglietti NON inclusi, vanno verificati sul sito dell\'operatore.',
-        'I cambi tra veicoli diversi sono trattati come biglietti separati, perché il fornitore non indica i biglietti.',
-      ],
+      notes: PLAN_NOTES,
     };
-    this.cache.set(key, result);
+    this.cache.set(url.search, result);
     return result;
   }
 }

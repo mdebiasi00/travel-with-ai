@@ -148,7 +148,7 @@ describe('TransitousProvider', () => {
     assert.equal(url.searchParams.get('fromPlace'), '45.486400,9.204800');
     assert.match((init.headers as Record<string, string>)['User-Agent'] ?? '', /dev@example\.test/);
 
-    assert.equal(result.cancelledLegsSkipped, 1);
+    assert.equal(result.cancelledItinerariesSkipped, 1);
     assert.equal(result.journeys.length, 1);
     const [train, walk, bus] = result.journeys[0]!.legs;
     assertPartial(train, { mode: 'train', depart: '2027-03-01T08:00:00+01:00', carrier: 'Trenitalia FR 9519', provider: 'transitous' });
@@ -156,5 +156,25 @@ describe('TransitousProvider', () => {
     assertPartial(bus, { mode: 'bus', to: { name: 'Siena centro' } });
     assert.equal(train!.price, undefined);
     assert.match(result.attribution, /transitous\.org\/sources/);
+  });
+
+  it('usa la cache per la stessa ricerca e rispetta il limite giornaliero', async () => {
+    const f = fakeFetch(() => jsonResponse(PLAN_RESPONSE));
+    const provider = new TransitousProvider(client(f.fn), config(), () => new Date('2027-03-01T08:00:00Z'), 1);
+    await provider.plan(query);
+    await provider.plan(query);
+    assert.equal(f.calls.length, 1, 'la seconda ricerca identica deve usare la cache');
+    await assert.rejects(provider.plan({ ...query, maxItineraries: 3 }), { code: 'RATE_LIMITED', retryable: true });
+  });
+
+  it('accorcia i nomi troppo lunghi restituiti dal fornitore', async () => {
+    const longName = 'Stazione '.repeat(40);
+    const response = structuredClone(PLAN_RESPONSE);
+    response.itineraries[0]!.legs[0]!.to.name = longName;
+    const f = fakeFetch(() => jsonResponse(response));
+    const result = await new TransitousProvider(client(f.fn), config()).plan(query);
+    const name = result.journeys[0]!.legs[0]!.to.name;
+    assert.equal(name.length, 200);
+    assert.ok(name.endsWith('…'));
   });
 });

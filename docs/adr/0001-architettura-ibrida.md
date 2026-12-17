@@ -33,11 +33,20 @@
 
 ## Conseguenze
 
-- ✅ Costo zero e MVP rapido; ogni fonte resta ufficiale.
-- ✅ La logica di valutazione è testabile e indipendente dai fornitori.
-- ⚠️ La qualità dipende dalla conversione in `Journey` fatta dal modello: va coperta con eval delle skill (`ecc:eval-harness`).
-- ⚠️ Nomi e schemi dei tool remoti possono cambiare senza preavviso: le skill non devono dipendere da nomi rigidi.
-- ⚠️ Transitous non consente l'uso commerciale: se il progetto diventa un prodotto, va sostituito.
+- **Pro**: costo zero e MVP rapido; ogni fonte resta ufficiale.
+- **Pro**: la logica di valutazione è testabile e indipendente dai fornitori.
+- **Rischio**: la qualità dipende dalla conversione in `Journey` fatta dal modello; va coperta con eval delle skill (`ecc:eval-harness`).
+- **Rischio**: nomi e schemi dei tool remoti possono cambiare senza preavviso; le skill non devono dipendere da nomi rigidi.
+- **Rischio**: Transitous non consente l'uso commerciale; se il progetto diventa un prodotto, va sostituito.
+
+## Rischi accettati dopo `/security-scan` (AgentShield 1.6.0, 2026-12-17)
+
+| Segnalazione | Decisione | Motivo e mitigazione |
+|---|---|---|
+| HIGH: i server `kiwi`, `ferryhopper` e `trivago` si collegano a URL esterni | Accettata | Sono il cuore dell'architettura e sono server ufficiali dei fornitori. Ricevono solo i parametri delle ricerche di viaggio, mai codice o file del progetto. Le skill vietano di inviare dati personali dei viaggiatori (nomi, contatti, documenti). |
+| MEDIUM: metacaratteri shell negli argomenti del server `travel` | Falso positivo | `${CLAUDE_PLUGIN_ROOT}` è la variabile documentata da Claude Code per i plugin; `node` è avviato con un array di argomenti, senza shell. |
+| INFO: server MCP senza descrizione | Rimandata | Lo schema di `.mcp.json` non prevede un campo descrizione: lo scopo di ogni server è descritto in questo ADR e nel README. |
+| Errori di validazione dell'input in testo semplice | Accettata | Li genera l'SDK MCP prima del nostro handler ("Input validation error: …", con `isError: true`), non nel formato `{ error: { code, message, retryable } }`. Sono comunque leggibili dal modello e senza stack trace. |
 
 ## Decisioni aperte
 

@@ -77,25 +77,19 @@ function goodness(value: number, min: number, max: number, lowerIsBetter: boolea
   return lowerIsBetter ? 1 - t : t;
 }
 
-export function rankForProfile(
-  evaluations: readonly JourneyEvaluation[],
-  profile: string,
-  label: string,
-  weights: WeightsT,
-): ProfileRanking {
-  const excluded: ProfileRanking['excluded'] = [];
-  const candidates = evaluations.filter((e) => {
-    if (e.feasibility.verdict === 'not_feasible') {
-      excluded.push({ journeyId: e.journeyId, reason: 'non fattibile' });
-      return false;
-    }
-    if (weights.price > 0 && !e.price.complete) {
-      excluded.push({ journeyId: e.journeyId, reason: 'prezzo incompleto: impossibile confrontarlo' });
-      return false;
-    }
-    return true;
-  });
+function exclusionReason(e: JourneyEvaluation, weights: WeightsT): string | undefined {
+  if (e.feasibility.verdict === 'not_feasible') return 'non fattibile';
+  if (weights.price > 0 && !e.price.complete) return 'prezzo incompleto: impossibile confrontarlo';
+  return undefined;
+}
 
+interface Scored {
+  e: JourneyEvaluation;
+  score: number;
+}
+
+/** Punteggio 0-100 di ogni candidata: media pesata delle metriche normalizzate sul gruppo. */
+function scoreCandidates(candidates: readonly JourneyEvaluation[], weights: WeightsT): Scored[] {
   const metrics = (Object.keys(LOWER_IS_BETTER) as Metric[]).filter((m) => weights[m] > 0);
   const ranges = Object.fromEntries(
     metrics.map((m) => {
@@ -105,23 +99,34 @@ export function rankForProfile(
   ) as Record<Metric, { min: number; max: number }>;
   const weightSum = metrics.reduce((sum, m) => sum + weights[m], 0);
 
-  const scored = candidates.map((e) => {
-    let score = 0;
-    for (const m of metrics) {
-      const { min, max } = ranges[m];
-      score += weights[m] * goodness(metricValue(e, m), min, max, LOWER_IS_BETTER[m]);
-    }
-    score = (100 * score) / weightSum;
-    if (e.feasibility.verdict === 'not_recommended') score *= NOT_RECOMMENDED_PENALTY;
-    return { e, score };
+  return candidates.map((e) => {
+    const weighted = metrics.reduce(
+      (sum, m) => sum + weights[m] * goodness(metricValue(e, m), ranges[m].min, ranges[m].max, LOWER_IS_BETTER[m]),
+      0,
+    );
+    const penalty = e.feasibility.verdict === 'not_recommended' ? NOT_RECOMMENDED_PENALTY : 1;
+    return { e, score: ((100 * weighted) / weightSum) * penalty };
   });
+}
 
-  scored.sort(
-    (a, b) =>
-      b.score - a.score ||
-      (a.e.price.total ?? Infinity) - (b.e.price.total ?? Infinity) ||
-      a.e.summary.durationMinutes - b.e.summary.durationMinutes,
-  );
+const compareScored = (a: Scored, b: Scored): number =>
+  b.score - a.score ||
+  (a.e.price.total ?? Infinity) - (b.e.price.total ?? Infinity) ||
+  a.e.summary.durationMinutes - b.e.summary.durationMinutes;
+
+/** Classifica per un profilo di pesi. Escluse le opzioni non fattibili e, se il prezzo pesa, quelle senza prezzo completo. */
+export function rankForProfile(
+  evaluations: readonly JourneyEvaluation[],
+  profile: string,
+  label: string,
+  weights: WeightsT,
+): ProfileRanking {
+  const excluded = evaluations.flatMap((e) => {
+    const reason = exclusionReason(e, weights);
+    return reason ? [{ journeyId: e.journeyId, reason }] : [];
+  });
+  const candidates = evaluations.filter((e) => exclusionReason(e, weights) === undefined);
+  const scored = scoreCandidates(candidates, weights).sort(compareScored);
 
   return {
     profile,

@@ -39,6 +39,7 @@ export interface JourneyEvaluation {
   connections: ConnectionAnalysis[];
 }
 
+/** Converte un importo nella valuta del confronto; senza tasso adatto lancia CURRENCY_MISMATCH con le istruzioni. */
 export function convertToCurrency(money: MoneyT, currency: string, fx: FxRatesT | undefined): number {
   if (money.currency === currency) return money.amount;
   const hint = `Chiama get_exchange_rates con base="${currency}" e quotes=["${money.currency}"], poi passa il risultato in fxRates.`;
@@ -89,6 +90,7 @@ function noveltyScore(modes: readonly TransportModeT[]): number {
   return round(unusual + 0.5 * Math.max(0, distinct.length - 1), 1);
 }
 
+/** Valutazione completa di un'opzione: prezzo, coincidenze, stress, comfort, fattibilità e originalità. */
 export function evaluateJourney(
   journey: JourneyT,
   party: PartyT,

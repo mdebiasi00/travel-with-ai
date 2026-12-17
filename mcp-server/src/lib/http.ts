@@ -29,6 +29,7 @@ export class HttpClient {
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
+  /** GET JSON verso un host in allowlist; ogni errore diventa un ToolError con flag retryable. */
   async getJson(url: URL, providerName: string): Promise<unknown> {
     if (url.protocol !== 'https:' || !this.allowedHosts.has(url.hostname)) {
       throw new ToolError('HOST_NOT_ALLOWED', `Host non consentito: ${url.hostname}`);

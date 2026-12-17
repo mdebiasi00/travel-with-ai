@@ -26,71 +26,81 @@ const Candidate = z.object({
   provider: z.string().max(100).optional().describe('Fonte: "trivago", "booking", ...'),
 });
 
+const ProximityInput = z.object({
+  targets: z.array(Target).min(1).max(20).describe('Mete da raggiungere dall\'alloggio'),
+  candidates: z.array(Candidate).min(1).max(200).describe('Alloggi o luoghi da ordinare'),
+  aggregate: z
+    .enum(['average', 'nearest', 'farthest'])
+    .default('average')
+    .describe('Con più mete: media delle distanze, la meta più vicina o la più lontana'),
+  maxKm: z.number().positive().max(1000).optional().describe('Esclude i candidati oltre questa distanza aggregata'),
+  travellers: z.number().int().min(1).max(100).optional().describe('Persone da ospitare'),
+});
+
+type ProximityArgs = z.infer<typeof ProximityInput>;
+type CandidateT = z.infer<typeof Candidate>;
+type CapacityStatus = 'ok' | 'unknown' | 'not_requested' | 'insufficient';
+
+function aggregateKm(kms: readonly number[], mode: ProximityArgs['aggregate']): number {
+  if (mode === 'nearest') return Math.min(...kms);
+  if (mode === 'farthest') return Math.max(...kms);
+  return kms.reduce((a, b) => a + b, 0) / kms.length;
+}
+
+function capacityStatus(candidate: CandidateT, travellers: number | undefined): CapacityStatus {
+  if (travellers === undefined) return 'not_requested';
+  if (candidate.capacity === undefined) return 'unknown';
+  return candidate.capacity >= travellers ? 'ok' : 'insufficient';
+}
+
+/** Ordina i candidati per distanza aggregata dalle mete, escludendo capienza insufficiente e distanze oltre il limite. */
+export function rankByProximity(args: ProximityArgs): Record<string, unknown> {
+  const evaluated = args.candidates.map((c) => {
+    const distances = args.targets.map((t) => ({ target: t.name, km: haversineKm(c.coord, t.coord) }));
+    return { c, distances, distanceKm: aggregateKm(distances.map((d) => d.km), args.aggregate), capacity: capacityStatus(c, args.travellers) };
+  });
+
+  const exclusion = (row: (typeof evaluated)[number]): string | undefined => {
+    if (row.capacity === 'insufficient') return `capacità ${row.c.capacity} < ${args.travellers} persone`;
+    if (args.maxKm !== undefined && row.distanceKm > args.maxKm) {
+      return `a ${round(row.distanceKm, 1)} km, oltre il limite di ${args.maxKm} km`;
+    }
+    return undefined;
+  };
+
+  const kept = evaluated.filter((row) => exclusion(row) === undefined).sort((a, b) => a.distanceKm - b.distanceKm);
+  return {
+    method: 'haversine',
+    aggregate: args.aggregate,
+    note: 'Distanze in linea d\'aria: il percorso reale è più lungo (strade, rilievi, acqua).',
+    ranked: kept.map((row, i) => ({
+      rank: i + 1,
+      id: row.c.id,
+      name: row.c.name,
+      distanceKm: round(row.distanceKm, 2),
+      distances: row.distances.map((d) => ({ target: d.target, km: round(d.km, 2) })),
+      capacity: row.c.capacity ?? null,
+      capacityStatus: row.capacity,
+      price: row.c.price ?? null,
+      provider: row.c.provider ?? null,
+    })),
+    excluded: evaluated.flatMap((row) => {
+      const reason = exclusion(row);
+      return reason ? [{ id: row.c.id, reason }] : [];
+    }),
+  };
+}
+
+/** Registra il tool rank_by_proximity. */
 export function registerProximity(server: McpServer, deps: ToolDeps): void {
   server.registerTool(
     'rank_by_proximity',
     {
       title: 'Ordina alloggi per vicinanza alle mete',
       description: DESCRIPTION,
-      inputSchema: {
-        targets: z.array(Target).min(1).max(20).describe('Mete da raggiungere dall\'alloggio'),
-        candidates: z.array(Candidate).min(1).max(200).describe('Alloggi o luoghi da ordinare'),
-        aggregate: z
-          .enum(['average', 'nearest', 'farthest'])
-          .default('average')
-          .describe('Con più mete: media delle distanze, la meta più vicina o la più lontana'),
-        maxKm: z.number().positive().max(1000).optional().describe('Esclude i candidati oltre questa distanza aggregata'),
-        travellers: z.number().int().min(1).max(100).optional().describe('Persone da ospitare'),
-      },
+      inputSchema: ProximityInput.shape,
       annotations: READ_ONLY_LOCAL,
     },
-    async (args) =>
-      runTool('rank_by_proximity', deps.logger, () => {
-        const excluded: { id: string; reason: string }[] = [];
-        const rows = args.candidates.flatMap((c) => {
-          const distances = args.targets.map((t) => ({ target: t.name, km: haversineKm(c.coord, t.coord) }));
-          const kms = distances.map((d) => d.km);
-          const distanceKm =
-            args.aggregate === 'nearest'
-              ? Math.min(...kms)
-              : args.aggregate === 'farthest'
-                ? Math.max(...kms)
-                : kms.reduce((a, b) => a + b, 0) / kms.length;
-
-          let capacityStatus: 'ok' | 'unknown' | 'not_requested' = 'not_requested';
-          if (args.travellers !== undefined) {
-            if (c.capacity === undefined) capacityStatus = 'unknown';
-            else if (c.capacity < args.travellers) {
-              excluded.push({ id: c.id, reason: `capacità ${c.capacity} < ${args.travellers} persone` });
-              return [];
-            } else capacityStatus = 'ok';
-          }
-          if (args.maxKm !== undefined && distanceKm > args.maxKm) {
-            excluded.push({ id: c.id, reason: `a ${round(distanceKm, 1)} km, oltre il limite di ${args.maxKm} km` });
-            return [];
-          }
-          return [
-            {
-              id: c.id,
-              name: c.name,
-              distanceKm: round(distanceKm, 2),
-              distances: distances.map((d) => ({ target: d.target, km: round(d.km, 2) })),
-              capacity: c.capacity ?? null,
-              capacityStatus,
-              price: c.price ?? null,
-              provider: c.provider ?? null,
-            },
-          ];
-        });
-
-        rows.sort((a, b) => a.distanceKm - b.distanceKm);
-        return {
-          method: 'haversine',
-          aggregate: args.aggregate,
-          note: 'Distanze in linea d\'aria: il percorso reale è più lungo (strade, rilievi, acqua).',
-          ranked: rows.map((r, i) => ({ rank: i + 1, ...r })),
-          excluded,
-        };
-      }),
+    async (args) => runTool('rank_by_proximity', deps.logger, () => rankByProximity(args)),
   );
 }
